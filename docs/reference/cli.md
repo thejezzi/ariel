@@ -17,8 +17,9 @@ docs-renderer [path]
 ## Review mode
 
 `--review` turns the reader into a documentation review tool. Select text in the
-document and click **Comment** above the selection. The inline editor keeps the
-selected text visible and stores the source file's line range with your comment.
+document and click **Comment** above the selection. Click a table, image, code
+block or Mermaid diagram to review that element directly. The anchored callout
+keeps the target visible and stores the source file's line range.
 
 - Comments are stored in `.ariel/review.json` next to the docs folder, and are
   written as agent-ready markdown to `.ariel/review.md`.
@@ -26,6 +27,8 @@ selected text visible and stores the source file's line range with your comment.
   clipboard. Screenshots are saved in `.ariel/shots/` and linked in the export.
 - **Copy review** copies the numbered comments and full selected quotes to the
   clipboard, ready to paste into a coding agent.
+- **Overview** opens `/__review`: all comments with target type, source position,
+  screenshot and text. You can jump to the source or delete a comment.
 
 ```bash
 docs-renderer ./docs --review

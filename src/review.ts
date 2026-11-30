@@ -9,6 +9,7 @@ export interface ReviewComment {
 	line: number;
 	lineEnd: number;
 	quote: string;
+	kind?: "text" | "table" | "image" | "code" | "mermaid";
 	text: string;
 	// Path inside the review dir, e.g. "shots/<uuid>.png".
 	screenshot?: string;
@@ -101,7 +102,10 @@ export function renderReviewMarkdown(
 			comment.lineEnd > comment.line
 				? `${comment.filePath}:${comment.line}-${comment.lineEnd}`
 				: `${comment.filePath}:${comment.line}`;
-		lines.push(`${comment.number}. \`${anchor}\``, "");
+		lines.push(
+			`${comment.number}. \`${anchor}\`${comment.kind && comment.kind !== "text" ? ` [${comment.kind}]` : ""}`,
+			"",
+		);
 
 		const quote = collapse(comment.quote);
 		if (quote) lines.push(`   > ${quote}`, "");

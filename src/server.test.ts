@@ -231,6 +231,7 @@ describe("review mode", () => {
 						lineEnd: 3,
 						quote,
 						text: "Rewrite this passage.",
+						kind: "table",
 						screenshot,
 					}),
 				},
@@ -238,9 +239,24 @@ describe("review mode", () => {
 			expect(response.status).toBe(200);
 			const store = await response.json();
 			expect(store.comments[0].quote).toBe(quote);
+			expect(store.comments[0].kind).toBe("table");
 			expect(store.markdown).toContain(`> ${quote}`);
+			expect(store.markdown).toContain("[table]");
 			expect(store.markdown).toContain(`.ariel/${screenshot}`);
 			expect(store.markdown).not.toContain("…");
+
+			const id = store.comments[0].id;
+			const remove = await fetch(
+				`http://127.0.0.1:${server.port}/api/review/${id}`,
+				{ method: "DELETE" },
+			);
+			expect(remove.status).toBe(200);
+			await expect(fs.access(path.join(root, ".ariel", screenshot))).rejects.toThrow();
+			const missing = await fetch(
+				`http://127.0.0.1:${server.port}/api/review/${id}`,
+				{ method: "DELETE" },
+			);
+			expect(missing.status).toBe(404);
 		} finally {
 			await server.close();
 		}
@@ -266,6 +282,7 @@ describe("review mode", () => {
 		try {
 			expect((await post({ screenshot: "shots/../../README.md" })).status).toBe(400);
 			expect((await post({ quote: "" })).status).toBe(400);
+			expect((await post({ kind: "script" })).status).toBe(400);
 			expect(JSON.parse((await get(server.port, "/api/review")).body).comments).toEqual([]);
 		} finally {
 			await server.close();

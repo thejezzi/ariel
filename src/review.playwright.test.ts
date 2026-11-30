@@ -38,6 +38,14 @@ describe("text selection review", () => {
 				() => document.getElementById("page-processing-toast")?.hidden,
 			);
 			expect(await page.locator("#selection-toolbar").isVisible()).toBe(true);
+			const alignment = await page.evaluate(() => {
+				const selection = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+				const toolbar = document.getElementById("selection-toolbar")!.getBoundingClientRect();
+				return Math.abs(
+					selection.left + selection.width / 2 - (toolbar.left + toolbar.width / 2),
+				);
+			});
+			expect(alignment).toBeLessThan(2);
 			await page.locator("#selection-toolbar").click();
 			expect(
 				await page
@@ -80,6 +88,88 @@ describe("text selection review", () => {
 				text: "Tighten these paragraphs.",
 			});
 			expect(store.comments[0].screenshot).toMatch(/^shots\/.+\.png$/);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
+	it("reviews visual elements and manages them in the overview", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(
+			path.join(root, "README.md"),
+			`# Visual review
+
+| Name | Value |
+| --- | --- |
+| A | B |
+
+![Architecture](diagram.png)
+
+\`\`\`mermaid
+flowchart LR
+  A --> B
+\`\`\`
+
+\`\`\`ts
+const answer = 42;
+\`\`\`
+`,
+		);
+		await fs.writeFile(
+			path.join(root, "diagram.png"),
+			Buffer.from(
+				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+				"base64",
+			),
+		);
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			await page.route(
+				"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs",
+				(route) => route.fulfill({
+					contentType: "application/javascript",
+					body: "export default { initialize() {}, async run() {}, async render() { return { svg: '<svg></svg>' }; } };",
+				}),
+			);
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.waitForFunction(
+				() => document.getElementById("page-processing-toast")?.hidden,
+			);
+			for (const kind of ["table", "image", "code", "mermaid"]) {
+				await page.locator(`[data-review-kind="${kind}"]`).click();
+				expect({
+					kind,
+					open: await page
+						.locator("#comment-dialog")
+						.evaluate((dialog) => (dialog as HTMLDialogElement).open),
+				}).toEqual({ kind, open: true });
+				await page.locator("#comment-text").fill(`${kind} needs work`);
+				await page.locator("#comment-save").click();
+				await page.waitForFunction(
+					() => !(document.getElementById("comment-dialog") as HTMLDialogElement | null)?.open,
+				);
+			}
+
+			await page.locator("#review-overview").click();
+			await page.waitForSelector(".review-overview-item");
+			expect(await page.locator(".review-overview-item").count()).toBe(4);
+			expect(await page.locator(".review-overview-kind").allTextContents()).toEqual([
+				"table", "image", "code", "mermaid",
+			]);
+			await page.locator(".review-overview-source").first().click();
+			await page.waitForSelector("#page-content table");
+			expect(page.url().endsWith("/README")).toBe(true);
+			await page.locator("#review-overview").click();
+			await page.waitForSelector(".review-overview-item");
+			await page.locator(".review-overview-delete").first().click();
+			await page.waitForFunction(
+				() => document.querySelectorAll(".review-overview-item").length === 3,
+			);
+			const store = await (await fetch(`http://127.0.0.1:${server.port}/api/review`)).json();
+			expect(store.comments).toHaveLength(3);
 		} finally {
 			await browser.close();
 			await server.close();

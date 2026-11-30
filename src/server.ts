@@ -61,7 +61,12 @@ export async function startServer(options: StartServerOptions) {
 		singleFile: options.singleFile,
 	});
 	const here = path.dirname(fileURLToPath(import.meta.url));
-	const clientPath = path.join(here, "client");
+	// Source runs must use the compiled CSS too, otherwise tests exercise a
+	// different layout from the built CLI.
+	const clientPath = path.join(
+		here,
+		path.basename(here) === "src" ? "../dist/client" : "client",
+	);
 	const clientIndexHtml = await fs.readFile(
 		path.join(clientPath, "index.html"),
 		"utf8",
@@ -300,7 +305,7 @@ export async function startServer(options: StartServerOptions) {
 
 		app.post("/api/review", async (req, res, next) => {
 			try {
-				const { routePath, line, lineEnd, quote, text, screenshot } =
+				const { routePath, line, lineEnd, quote, text, screenshot, kind } =
 					req.body ?? {};
 				const payload = await resolvePageNode(String(routePath ?? ""));
 				if (!payload) {
@@ -321,7 +326,7 @@ export async function startServer(options: StartServerOptions) {
 					anchorEnd < anchorLine ||
 					!String(quote ?? "").trim()
 				) {
-					res.status(400).json({ error: "A text selection is required" });
+					res.status(400).json({ error: "A review target is required" });
 					return;
 				}
 
@@ -343,6 +348,12 @@ export async function startServer(options: StartServerOptions) {
 					}
 				}
 
+				const targetKind = kind ?? "text";
+				if (!["text", "table", "image", "code", "mermaid"].includes(targetKind)) {
+					res.status(400).json({ error: "Invalid review target type" });
+					return;
+				}
+
 				const store = await loadReview(reviewDir, options.docsDir);
 				store.comments.push({
 					id: crypto.randomUUID(),
@@ -352,6 +363,7 @@ export async function startServer(options: StartServerOptions) {
 					line: anchorLine,
 					lineEnd: anchorEnd,
 					quote: String(quote),
+					kind: targetKind,
 					text: String(text).trim(),
 					screenshot: storedScreenshot,
 					createdAt: new Date().toISOString(),
@@ -382,10 +394,18 @@ export async function startServer(options: StartServerOptions) {
 		app.delete("/api/review/:id", async (req, res, next) => {
 			try {
 				const store = await loadReview(reviewDir, options.docsDir);
+				const comment = store.comments.find((item) => item.id === req.params.id);
+				if (!comment) {
+					res.status(404).json({ error: "Comment not found" });
+					return;
+				}
 				store.comments = store.comments.filter(
-					(item) => item.id !== req.params.id,
+					(item) => item.id !== comment.id,
 				);
 				const saved = await saveReview(reviewDir, store);
+				if (comment.screenshot && /^shots\/[0-9a-f-]{36}\.png$/.test(comment.screenshot)) {
+					await fs.unlink(path.join(reviewDir, comment.screenshot)).catch(() => {});
+				}
 				res.json({ ...store, markdown: saved.markdown });
 			} catch (error) {
 				next(error);

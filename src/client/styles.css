@@ -822,19 +822,96 @@
 }
 
 @layer components {
-  .review-export {
-    @apply fixed right-4 bottom-4 z-30 rounded-md border px-3 py-1.5 text-xs font-medium shadow-sm;
+  .review-actions {
+    @apply fixed right-4 bottom-4 z-30 flex gap-2;
+  }
+
+  .review-action {
+    @apply rounded-md border px-3 py-1.5 text-xs font-medium shadow-sm;
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-muted);
   }
 
-  .review-export:hover {
+  .review-action:hover {
     color: var(--app-fg);
   }
 
+  .review-overview-summary {
+    color: var(--app-muted);
+  }
+
+  .review-overview-list {
+    @apply mt-8 space-y-4;
+  }
+
+  .review-overview-item {
+    @apply rounded-xl border p-4;
+    border-color: var(--app-border);
+  }
+
+  .review-overview-header {
+    @apply flex items-start justify-between gap-3;
+  }
+
+  .review-overview-source {
+    @apply break-all text-left font-mono text-xs;
+    color: #0284c7;
+  }
+
+  .review-overview-source:hover {
+    text-decoration: underline;
+  }
+
+  .review-overview-delete {
+    @apply shrink-0 text-xs;
+    color: var(--app-muted);
+  }
+
+  .review-overview-delete:hover {
+    color: #ef4444;
+  }
+
+  .review-overview-kind {
+    @apply mt-3 inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide;
+    background-color: var(--app-code-bg);
+    color: var(--app-muted);
+  }
+
+  .review-overview-quote {
+    @apply mt-3 border-l-2 pl-3 text-sm;
+    border-color: #38bdf8;
+    color: var(--app-muted);
+  }
+
+  .review-overview-text {
+    @apply mt-3 whitespace-pre-wrap text-sm;
+    color: var(--app-fg);
+  }
+
+  .review-overview-shot {
+    @apply mt-3 max-h-72 max-w-full rounded-lg border;
+    border-color: var(--app-border);
+  }
+
+  .review-target-flash {
+    background-color: color-mix(in srgb, #38bdf8 18%, transparent);
+  }
+
+  .review-element {
+    cursor: context-menu;
+    outline: 2px solid transparent;
+    outline-offset: 4px;
+  }
+
+  .review-element:hover,
+  .review-element:focus-visible {
+    outline-color: #38bdf8;
+  }
+
   .selection-toolbar {
-    @apply fixed z-50 rounded-md border px-3 py-1.5 text-xs font-medium shadow-lg;
+    @apply fixed z-50 inline-flex h-8 items-center justify-center rounded-md border px-3 text-xs font-medium shadow-lg;
+    transform: translateX(-50%);
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-fg);
@@ -847,18 +924,50 @@
   .comment-dialog {
     @apply fixed z-50 m-0 w-[24rem] max-w-[92vw] rounded-xl border p-0 shadow-2xl;
     max-height: calc(100vh - 1rem);
-    overflow-y: auto;
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-fg);
   }
 
+  .comment-dialog::before {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: calc(var(--comment-arrow-left, 24px) - 6px);
+    width: 12px;
+    height: 12px;
+    transform: rotate(45deg);
+    border-top: 1px solid var(--app-border);
+    border-left: 1px solid var(--app-border);
+    background-color: var(--app-bg);
+  }
+
+  .comment-dialog.comment-above::before {
+    top: auto;
+    bottom: -7px;
+    border-top: 0;
+    border-left: 0;
+    border-right: 1px solid var(--app-border);
+    border-bottom: 1px solid var(--app-border);
+  }
+
   .comment-form {
-    @apply flex flex-col gap-3 p-4;
+    @apply flex flex-col gap-3 overflow-y-auto rounded-xl p-4;
+    max-height: calc(100vh - 1rem);
   }
 
   .comment-form-header {
-    @apply flex items-center gap-2 text-sm font-semibold;
+    @apply flex items-center justify-between gap-2 text-sm font-semibold;
+  }
+
+  .comment-close {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-lg leading-none;
+    color: var(--app-muted);
+  }
+
+  .comment-close:hover {
+    background-color: var(--app-code-bg);
+    color: var(--app-fg);
   }
 
   .comment-anchor {
@@ -867,7 +976,7 @@
   }
 
   .comment-quote {
-    @apply max-h-24 overflow-y-auto border-l-2 py-1 pl-3 text-xs leading-5;
+    @apply max-h-24 overflow-y-auto border-l-2 py-1 pl-3 text-xs leading-5 break-words;
     border-color: #38bdf8;
     color: var(--app-muted);
   }
@@ -916,12 +1025,12 @@
   }
 
   .comment-shortcut {
-    @apply text-[11px];
+    @apply text-[11px] leading-4;
     color: var(--app-muted);
   }
 
   .comment-save {
-    @apply rounded-md px-4 py-1.5 text-xs font-semibold transition disabled:opacity-60;
+    @apply inline-flex h-8 shrink-0 items-center justify-center rounded-md px-4 text-xs font-semibold transition disabled:opacity-60;
     background-color: #0284c7;
     color: #fff;
   }

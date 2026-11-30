@@ -933,6 +933,7 @@ function enhanceContent() {
 
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
+	enhanceReviewElements();
 	hideSelectionToolbar();
 }
 
@@ -948,6 +949,8 @@ function setPageProcessingToast(
 
 const reviewState = {
 	enabled: document.body.dataset.review === "on",
+	comments: [],
+	count: 0,
 	selection: null,
 	screenshot: null,
 	saving: false,
@@ -991,6 +994,7 @@ function captureSelection() {
 	}
 	const rect = range.getBoundingClientRect();
 	reviewState.selection = {
+		kind: "text",
 		line: Math.min(...blocks.map((block) => Number(block.dataset.mdLine || "1"))),
 		lineEnd: Math.max(
 			...blocks.map((block) =>
@@ -998,20 +1002,22 @@ function captureSelection() {
 			),
 		),
 		quote,
-		top: Math.max(8, rect.top - 52),
-		left: Math.max(8, Math.min(window.innerWidth - 380, rect.left)),
+		anchorX: rect.left + rect.width / 2,
+		left: rect.left,
+		top: rect.top,
+		bottom: rect.bottom,
 	};
 	const toolbar = document.getElementById("selection-toolbar");
-	toolbar.style.left = `${reviewState.selection.left}px`;
-	toolbar.style.top = `${reviewState.selection.top}px`;
+	toolbar.hidden = false;
+	const halfWidth = toolbar.offsetWidth / 2;
+	toolbar.style.left = `${Math.max(halfWidth + 8, Math.min(window.innerWidth - halfWidth - 8, reviewState.selection.anchorX))}px`;
+	toolbar.style.top = `${Math.max(8, rect.top - toolbar.offsetHeight - 8)}px`;
 	showSelectionToolbar();
 }
 
 function openSelectionComment() {
 	if (!reviewState.selection) return;
 	const dialog = document.getElementById("comment-dialog");
-	dialog.style.left = `${reviewState.selection.left}px`;
-	dialog.style.top = `${reviewState.selection.top}px`;
 	document.getElementById("comment-quote").textContent = reviewState.selection.quote;
 	document.getElementById("comment-text").value = "";
 	document.getElementById("comment-error").hidden = true;
@@ -1019,10 +1025,93 @@ function openSelectionComment() {
 	updateCommentScreenshot();
 	hideSelectionToolbar();
 	dialog.show();
+
 	const bounds = dialog.getBoundingClientRect();
-	dialog.style.top = `${Math.max(8, Math.min(reviewState.selection.top, window.innerHeight - bounds.height - 8))}px`;
-	dialog.style.left = `${Math.max(8, Math.min(reviewState.selection.left, window.innerWidth - bounds.width - 8))}px`;
+	const left = Math.max(
+		8,
+		Math.min(reviewState.selection.left, window.innerWidth - bounds.width - 8),
+	);
+	const below = reviewState.selection.bottom + 12 + bounds.height <= window.innerHeight - 8;
+	const top = below
+		? reviewState.selection.bottom + 12
+		: Math.max(8, reviewState.selection.top - bounds.height - 12);
+	dialog.style.left = `${left}px`;
+	dialog.style.top = `${top}px`;
+	dialog.classList.toggle("comment-above", !below);
+	dialog.style.setProperty(
+		"--comment-arrow-left",
+		`${Math.max(16, Math.min(bounds.width - 16, reviewState.selection.anchorX - left))}px`,
+	);
 	document.getElementById("comment-text").focus();
+}
+
+function reviewElementKind(element) {
+	if (element.matches(".mermaid")) return "mermaid";
+	if (element.matches("table")) return "table";
+	if (element.matches("img")) return "image";
+	return "code";
+}
+
+function openReviewElement(element) {
+	const kind = reviewElementKind(element);
+	const anchor = element.closest("[data-md-line]") || element.querySelector("[data-md-line]");
+	if (!anchor) return;
+	const text = (element.textContent || "").replace(/\s+/g, " ").trim();
+	let quote = `${kind}: ${text.slice(0, 240)}`;
+	if (kind === "table") {
+		const rows = [...element.querySelectorAll("tr")].map((row) =>
+			[...row.querySelectorAll("th, td")]
+				.map((cell) => cell.textContent?.trim() || "")
+				.join(" | "),
+		);
+		quote = `Table: ${rows.join(" / ").slice(0, 240)}`;
+	} else if (kind === "image") {
+		quote = `Image: ${element.getAttribute("alt") || element.getAttribute("src") || "embedded image"}`;
+	} else if (kind === "mermaid") {
+		const source = element.dataset.mermaidSource || text;
+		quote = `Mermaid diagram: ${source.slice(0, 240)}`;
+	}
+	const rect = element.getBoundingClientRect();
+	reviewState.selection = {
+		kind,
+		line: Number(anchor.dataset.mdLine || "1"),
+		lineEnd: Number(anchor.dataset.mdEndLine || anchor.dataset.mdLine || "1"),
+		quote,
+		anchorX: rect.left + rect.width / 2,
+		left: rect.left,
+		top: rect.top,
+		bottom: rect.bottom,
+	};
+	window.getSelection()?.removeAllRanges();
+	openSelectionComment();
+}
+
+function enhanceReviewElements() {
+	if (!reviewState.enabled) return;
+	document
+		.querySelectorAll(
+			"#page-content table, #page-content img, #page-content .mermaid, #page-content figure[data-rehype-pretty-code-figure]",
+		)
+		.forEach((element) => {
+			if (element.dataset.reviewKind) return;
+			const kind = reviewElementKind(element);
+			element.dataset.reviewKind = kind;
+			element.classList.add("review-element");
+			element.tabIndex = 0;
+			element.setAttribute("aria-label", `Comment on ${kind}`);
+			element.addEventListener("click", (event) => {
+				if (event.target.closest("button, a")) return;
+				if (!window.getSelection()?.isCollapsed) return;
+				event.preventDefault();
+				event.stopPropagation();
+				openReviewElement(element);
+			});
+			element.addEventListener("keydown", (event) => {
+				if (event.target !== element || !["Enter", " "].includes(event.key)) return;
+				event.preventDefault();
+				openReviewElement(element);
+			});
+		});
 }
 
 function initTextReview() {
@@ -1081,12 +1170,107 @@ async function copyReview() {
 }
 
 function updateReviewCount(count) {
-	const button = document.getElementById("review-export");
-	if (count === undefined) {
-		button.textContent = "Copy review";
-		return;
+	if (count !== undefined) {
+		reviewState.count = count;
+		const overview = document.getElementById("review-overview");
+		if (overview) overview.textContent = count ? `Overview (${count})` : "Overview";
 	}
-	button.textContent = count ? `Copy review (${count})` : "Copy review";
+	const button = document.getElementById("review-export");
+	if (button) button.textContent = "Copy review";
+}
+
+function commentAnchorText(comment) {
+	return comment.lineEnd > comment.line
+		? `${comment.filePath}:${comment.line}-${comment.lineEnd}`
+		: `${comment.filePath}:${comment.line}`;
+}
+
+async function openReviewComment(comment) {
+	await navigate(comment.routePath);
+	const block = [...document.querySelectorAll("#page-content [data-md-line]")]
+		.filter((candidate) => Number(candidate.dataset.mdLine || "0") <= comment.line)
+		.pop();
+	if (!block) return;
+	block.scrollIntoView({ block: "center", behavior: "smooth" });
+	block.classList.add("review-target-flash");
+	setTimeout(() => block.classList.remove("review-target-flash"), 1400);
+}
+
+async function renderReviewOverview() {
+	const [store, site] = await Promise.all([
+		fetch("/api/review").then((response) => response.json()),
+		state.site ? Promise.resolve(state.site) : fetch("/api/site").then((response) => response.json()),
+	]);
+	state.site = site;
+	state.page = null;
+	reviewState.comments = store.comments;
+	updateReviewCount(store.comments.length);
+	document.title = "Review · Docs";
+	document.getElementById("breadcrumbs").textContent = "Review";
+	const sidebar = document.getElementById("sidebar-tree");
+	sidebar.innerHTML = "";
+	sidebar.appendChild(createTree(site.tree, ""));
+	renderToc([]);
+	hideSelectionToolbar();
+	document.getElementById("comment-dialog")?.close();
+
+	const content = document.getElementById("page-content");
+	content.innerHTML = "";
+	const heading = document.createElement("h1");
+	heading.textContent = "Review overview";
+	const summary = document.createElement("p");
+	summary.className = "review-overview-summary";
+	summary.textContent = store.comments.length
+		? `${store.comments.length} comment${store.comments.length === 1 ? "" : "s"} across the documentation.`
+		: "No comments yet. Select text or click a table, image, code block or diagram.";
+	content.append(heading, summary);
+
+	const list = document.createElement("div");
+	list.className = "review-overview-list";
+	for (const comment of [...store.comments].sort((a, b) => a.number - b.number)) {
+		const item = document.createElement("article");
+		item.className = "review-overview-item";
+		const header = document.createElement("div");
+		header.className = "review-overview-header";
+		const source = document.createElement("button");
+		source.type = "button";
+		source.className = "review-overview-source";
+		source.textContent = `${comment.number}. ${commentAnchorText(comment)}`;
+		source.addEventListener("click", () => openReviewComment(comment).catch(console.error));
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.className = "review-overview-delete";
+		remove.textContent = "Delete";
+		remove.addEventListener("click", async () => {
+			await fetch(`/api/review/${comment.id}`, { method: "DELETE" });
+			await renderReviewOverview();
+		});
+		header.append(source, remove);
+		item.appendChild(header);
+		if (comment.kind && comment.kind !== "text") {
+			const kind = document.createElement("span");
+			kind.className = "review-overview-kind";
+			kind.textContent = comment.kind;
+			item.appendChild(kind);
+		}
+		const quote = document.createElement("blockquote");
+		quote.className = "review-overview-quote";
+		quote.textContent = comment.quote;
+		const text = document.createElement("p");
+		text.className = "review-overview-text";
+		text.textContent = comment.text;
+		item.append(quote, text);
+		if (comment.screenshot) {
+			const image = document.createElement("img");
+			image.className = "review-overview-shot";
+			image.src = `/review-assets/${comment.screenshot}`;
+			image.alt = "Screenshot attached to this comment";
+			item.appendChild(image);
+		}
+		list.appendChild(item);
+	}
+	content.appendChild(list);
+	window.scrollTo(0, 0);
 }
 
 async function saveComment() {
@@ -1108,6 +1292,7 @@ async function saveComment() {
 		});
 		if (!response.ok) throw new Error("Saving the comment failed");
 		const store = await response.json();
+		reviewState.comments = store.comments;
 		updateReviewCount(store.comments.length);
 		document.getElementById("comment-dialog").close();
 		window.getSelection()?.removeAllRanges();
@@ -1124,7 +1309,7 @@ function initReview() {
 	if (!reviewState.enabled) {
 		document.getElementById("selection-toolbar")?.remove();
 		document.getElementById("comment-dialog")?.remove();
-		document.getElementById("review-export")?.remove();
+		document.getElementById("review-actions")?.remove();
 		return;
 	}
 	document.querySelector(".comment-form")?.addEventListener("submit", (event) => {
@@ -1155,16 +1340,29 @@ function initReview() {
 	document.getElementById("review-export")?.addEventListener("click", () =>
 		copyReview().catch(console.error),
 	);
+	document.getElementById("review-overview")?.addEventListener("click", () =>
+		navigate("__review").catch(console.error),
+	);
 	fetch("/api/review")
 		.then((response) => response.json())
-		.then((store) => updateReviewCount(store.comments.length))
+		.then((store) => {
+			reviewState.comments = store.comments;
+			updateReviewCount(store.comments.length);
+		})
 		.catch(console.error);
 	initTextReview();
 }
 
 async function navigate(routePath, push = true) {
+	document.getElementById("comment-dialog")?.close();
+	hideSelectionToolbar();
 	const [rawRoutePath, hash = ""] = routePath.split("#");
 	const cleanRoutePath = rawRoutePath.replace(/^\/+/, "").replace(/\/+$/, "");
+	if (cleanRoutePath === "__review") {
+		if (push) history.pushState({}, "", "/__review");
+		await renderReviewOverview();
+		return;
+	}
 	const response = await fetch("/api/page/" + cleanRoutePath);
 	if (!response.ok) throw new Error("Failed to load page");
 	const data = await response.json();
