@@ -1184,12 +1184,15 @@ function annotateTextComment(model, comment) {
 		mark.title = comment.text;
 		mark.setAttribute("aria-label", `View comment ${comment.number}`);
 		range.surroundContents(mark);
-		const open = () => openStoredReviewComment(comment, mark.getBoundingClientRect());
+		const open = (event) => {
+			event.stopPropagation();
+			openStoredReviewComment(comment, mark.getBoundingClientRect());
+		};
 		mark.addEventListener("click", open);
 		mark.addEventListener("keydown", (event) => {
 			if (!['Enter', ' '].includes(event.key)) return;
 			event.preventDefault();
-			open();
+			open(event);
 		});
 	}
 }
@@ -1230,11 +1233,11 @@ function annotateCurrentPage() {
 	);
 	const textComments = comments.filter((comment) => !comment.kind || comment.kind === "text");
 	if (textComments.length) {
-		const model = buildReviewTextModel();
 		for (const comment of [...textComments].sort(
 			(a, b) => (b.textStart ?? 0) - (a.textStart ?? 0),
 		)) {
-			annotateTextComment(model, comment);
+			// Earlier annotations split text nodes, invalidating cached offsets.
+			annotateTextComment(buildReviewTextModel(), comment);
 		}
 	}
 

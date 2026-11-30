@@ -124,6 +124,94 @@ describe("text selection review", () => {
 		}
 	});
 
+	it.each([true, false])("loads overlapping text comments (saved offsets: %s)", async (savedOffsets) => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(
+			path.join(root, "README.md"),
+			"# Guide\n\nFirst paragraph for **review** with 📝 notes.\n\nSecond paragraph follows.",
+		);
+		await fs.writeFile(path.join(root, "next.md"), "# Next\n\nAnother page.");
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			// Fixture writes must not race the explicit reload checks.
+			await page.addInitScript(() => localStorage.setItem("docs-renderer-reload-mode", "off"));
+			const errors: string[] = [];
+			page.on("pageerror", (error) => errors.push(error.message));
+			page.on("console", (message) => {
+				if (message.type() === "error") errors.push(message.text());
+			});
+			const initialProcessed = page.waitForResponse("**/api/page-processed/README");
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await initialProcessed;
+			await page.waitForFunction(() => document.getElementById("page-processing-toast")?.hidden);
+			const renderedText = await page.locator("#page-content").evaluate(
+				(content) => content.textContent!.replace(/\s+/g, " "),
+			);
+			const comments: Array<{ id: string; quote: string; text: string }> = [];
+			for (const quote of [
+				"paragraph for review",
+				"First paragraph for review with 📝 notes.",
+				"paragraph for review",
+			]) {
+				const textStart = renderedText.indexOf(quote);
+				expect(textStart).toBeGreaterThanOrEqual(0);
+				const response = await page.request.post(`http://127.0.0.1:${server.port}/api/review`, {
+					data: {
+						routePath: "README", line: 3, lineEnd: 3, kind: "text", quote,
+						text: `Comment ${comments.length + 1}`,
+						...(savedOffsets ? { textStart, textEnd: textStart + quote.length } : {}),
+					},
+				});
+				expect(response.ok()).toBe(true);
+				comments.push((await response.json()).comments.at(-1));
+			}
+
+			for (let load = 0; load < 2; load++) {
+				await page.route("**/api/page/README", async (route) => {
+					await page.waitForFunction(() => document.getElementById("review-overview")?.textContent === "Open (3)");
+					await route.continue();
+				}, { times: 1 });
+				const processedPage = page.waitForResponse("**/api/page-processed/README");
+				await page.reload();
+				await processedPage;
+				await page.waitForFunction(() => document.getElementById("page-processing-toast")?.hidden);
+				await page.waitForSelector(".review-annotation", { timeout: 3000 });
+				for (const comment of comments) {
+					const marks = page.locator(`.review-annotation[data-comment-id="${comment.id}"]`);
+					expect((await marks.allTextContents()).join("")).toBe(comment.quote);
+				}
+				expect(await page.locator("#page-content h1").textContent()).toBe("Guide");
+				expect(await page.locator("#page-content p").first().textContent()).toBe(
+					"First paragraph for review with 📝 notes.",
+				);
+				expect(errors).toEqual([]);
+			}
+
+			const nestedMark = page.locator(".review-annotation .review-annotation").last();
+			const commentId = await nestedMark.getAttribute("data-comment-id");
+			const commentText = comments.find((comment) => comment.id === commentId)!.text;
+			await nestedMark.dispatchEvent("click");
+			expect(await page.locator("#comment-text").inputValue()).toBe(commentText);
+			await page.locator("#comment-save").click();
+			for (const key of ["Enter", "Space"]) {
+				await nestedMark.press(key);
+				expect(await page.locator("#comment-text").inputValue()).toBe(commentText);
+				await page.locator("#comment-save").click();
+			}
+			await page.locator('#sidebar-tree a[href="/next"]').click();
+			await page.waitForFunction(() => document.querySelector("#page-content h1")?.textContent === "Next");
+			await page.locator('#sidebar-tree a[href="/README"]').click();
+			await page.waitForSelector(".review-annotation");
+			expect(await page.locator("#page-content h1").textContent()).toBe("Guide");
+			expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
 	it("reviews visual elements and manages them in the overview", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(
@@ -164,7 +252,9 @@ const answer = 42;
 					body: "export default { initialize() {}, async run() {}, async render() { return { svg: '<svg></svg>' }; } };",
 				}),
 			);
+			const processedPage = page.waitForResponse("**/api/page-processed/README");
 			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await processedPage;
 			await page.waitForFunction(
 				() => document.getElementById("page-processing-toast")?.hidden,
 			);
