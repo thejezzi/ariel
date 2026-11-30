@@ -54,6 +54,12 @@ describe("text selection review", () => {
 			).toBe(true);
 			expect(await page.locator("#comment-dialog").evaluate((dialog) => dialog.matches(":modal"))).toBe(false);
 			expect(await page.locator("#comment-quote").textContent()).toBe(quote);
+			const closeIsAboveQuote = await page.evaluate(() => {
+				const close = document.getElementById("comment-cancel")!.getBoundingClientRect();
+				const quote = document.getElementById("comment-quote")!.getBoundingClientRect();
+				return close.bottom <= quote.top;
+			});
+			expect(closeIsAboveQuote).toBe(true);
 			expect(await page.locator(".review-block-add, #review-panel").count()).toBe(0);
 
 			await page.locator("#comment-text").fill("Tighten these paragraphs.");
@@ -88,6 +94,30 @@ describe("text selection review", () => {
 				text: "Tighten these paragraphs.",
 			});
 			expect(store.comments[0].screenshot).toMatch(/^shots\/.+\.png$/);
+			expect(Number.isInteger(store.comments[0].textStart)).toBe(true);
+			expect(store.comments[0].textEnd).toBeGreaterThan(store.comments[0].textStart);
+			await page.waitForSelector(".review-annotation");
+			const annotationCount = await page.locator(".review-annotation").count();
+			expect(annotationCount).toBeGreaterThan(1);
+
+			await page.reload();
+			await page.waitForSelector(".review-annotation");
+			expect(await page.locator(".review-annotation").count()).toBe(annotationCount);
+			await page.locator(".review-annotation").first().click();
+			expect(await page.locator("#comment-text").inputValue()).toBe(
+				"Tighten these paragraphs.",
+			);
+			expect(
+				await page
+					.locator("#comment-text")
+					.evaluate((textarea) => (textarea as HTMLTextAreaElement).readOnly),
+			).toBe(true);
+			expect(await page.locator("#comment-save").textContent()).toBe("Close");
+			expect(await page.locator(".comment-anchor").count()).toBe(0);
+			await page.locator("#comment-save").click();
+			await page.waitForFunction(
+				() => !(document.getElementById("comment-dialog") as HTMLDialogElement | null)?.open,
+			);
 		} finally {
 			await browser.close();
 			await server.close();
@@ -170,6 +200,9 @@ const answer = 42;
 			);
 			const store = await (await fetch(`http://127.0.0.1:${server.port}/api/review`)).json();
 			expect(store.comments).toHaveLength(3);
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.waitForSelector("#page-content table");
+			expect(await page.locator("[data-review-comment-id]").count()).toBe(3);
 		} finally {
 			await browser.close();
 			await server.close();

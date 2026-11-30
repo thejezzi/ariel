@@ -24,7 +24,8 @@ export function titleFromName(name: string): string {
 	if (/^readme$/i.test(base)) return "README";
 	return base
 		.replace(/[-_]+/g, " ")
-		.replace(/\b\w/g, (char) => char.toUpperCase());
+		.replace(/\b\w/g, (char) => char.toUpperCase())
+		.replace(/\b(api|cli|ui|ux|url|html|css|json|mdx|faq|sdk|http|sql)\b/gi, (word) => word.toUpperCase());
 }
 
 export function isDocFile(

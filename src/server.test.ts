@@ -283,6 +283,7 @@ describe("review mode", () => {
 			expect((await post({ screenshot: "shots/../../README.md" })).status).toBe(400);
 			expect((await post({ quote: "" })).status).toBe(400);
 			expect((await post({ kind: "script" })).status).toBe(400);
+			expect((await post({ textStart: 10, textEnd: 4 })).status).toBe(400);
 			expect(JSON.parse((await get(server.port, "/api/review")).body).comments).toEqual([]);
 		} finally {
 			await server.close();

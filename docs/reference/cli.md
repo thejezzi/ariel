@@ -23,6 +23,9 @@ keeps the target visible and stores the source file's line range.
 
 - Comments are stored in `.ariel/review.json` next to the docs folder, and are
   written as agent-ready markdown to `.ariel/review.md`.
+- Reviewed text stays highlighted in the document. Tables, images, code blocks
+  and Mermaid diagrams get a visible outline. Click an annotation to read its
+  saved comment; the marks are restored after navigation and reloads.
 - `Cmd/Ctrl+V` inside the comment editor attaches a PNG screenshot from the
   clipboard. Screenshots are saved in `.ariel/shots/` and linked in the export.
 - **Copy review** copies the numbered comments and full selected quotes to the

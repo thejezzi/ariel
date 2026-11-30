@@ -8,6 +8,9 @@ export interface ReviewComment {
 	filePath: string;
 	line: number;
 	lineEnd: number;
+	// Normalized rendered-text offsets keep annotations on the exact selection.
+	textStart?: number;
+	textEnd?: number;
 	quote: string;
 	kind?: "text" | "table" | "image" | "code" | "mermaid";
 	text: string;

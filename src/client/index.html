@@ -9,7 +9,7 @@
   <body>
     <div class="app-shell">
       <div class="app-layout">
-        <aside class="app-sidebar">
+        <aside class="app-sidebar" id="docs-sidebar">
           <div class="app-sidebar-scroll">
             <button
               id="search-trigger"
@@ -22,6 +22,22 @@
             <nav id="sidebar-tree"></nav>
           </div>
           <div class="app-sidebar-footer">
+            <div id="review-controls" class="review-controls">
+              <div class="app-theme-label">
+                <span>Review mode</span>
+                <button id="review-toggle" class="app-theme-select" type="button" aria-pressed="false">Off</button>
+              </div>
+              <div id="review-actions" class="review-actions" hidden>
+                <div class="app-theme-label">
+                  <span>Overview</span>
+                  <button id="review-overview" class="app-theme-select" type="button">Open</button>
+                </div>
+                <div class="app-theme-label">
+                  <span>Comments</span>
+                  <button id="review-export" class="app-theme-select" type="button">Copy</button>
+                </div>
+              </div>
+            </div>
             <label class="app-theme-label">
               <span>Live reload</span>
               <select
@@ -56,9 +72,20 @@
         <main class="app-main">
           <div class="app-main-inner">
             <div class="page-toolbar">
+              <button
+                id="nav-toggle"
+                class="nav-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="docs-sidebar"
+              >
+                Menu
+              </button>
               <nav id="breadcrumbs" class="breadcrumbs"></nav>
             </div>
             <article id="page-content" class="doc-prose"></article>
+            <nav id="page-nav" class="page-nav" aria-label="Previous and next page"></nav>
+            <div id="review-bars" class="review-bars" aria-hidden="true"></div>
           </div>
         </main>
 
@@ -84,6 +111,8 @@
       Processing links and page metadata…
     </div>
 
+    <div id="review-badge" class="review-badge" hidden>Review mode</div>
+
     <button id="selection-toolbar" class="selection-toolbar" type="button" hidden>
       Comment
     </button>
@@ -91,8 +120,7 @@
     <dialog id="comment-dialog" class="comment-dialog" aria-label="Comment on selection">
       <form method="dialog" class="comment-form">
         <div class="comment-form-header">
-          <span class="comment-anchor">Your comment</span>
-          <button type="button" id="comment-cancel" class="comment-close" aria-label="Cancel">×</button>
+          <button type="button" id="comment-cancel" class="comment-close" aria-label="Close comment">×</button>
         </div>
         <blockquote id="comment-quote" class="comment-quote"></blockquote>
         <textarea id="comment-text" class="comment-text" rows="4" placeholder="What should change?" aria-label="Comment"></textarea>
@@ -108,10 +136,6 @@
       </form>
     </dialog>
 
-    <div id="review-actions" class="review-actions">
-      <button id="review-overview" class="review-action" type="button">Overview</button>
-      <button id="review-export" class="review-action" type="button">Copy review</button>
-    </div>
 
     <div id="search-overlay" class="search-overlay" hidden>
       <div class="search-modal">

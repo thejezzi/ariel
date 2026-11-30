@@ -305,7 +305,7 @@ export async function startServer(options: StartServerOptions) {
 
 		app.post("/api/review", async (req, res, next) => {
 			try {
-				const { routePath, line, lineEnd, quote, text, screenshot, kind } =
+				const { routePath, line, lineEnd, quote, text, screenshot, kind, textStart, textEnd } =
 					req.body ?? {};
 				const payload = await resolvePageNode(String(routePath ?? ""));
 				if (!payload) {
@@ -349,6 +349,19 @@ export async function startServer(options: StartServerOptions) {
 				}
 
 				const targetKind = kind ?? "text";
+				const selectionStart = textStart === undefined ? undefined : Number(textStart);
+				const selectionEnd = textEnd === undefined ? undefined : Number(textEnd);
+				if (
+					selectionStart !== undefined &&
+					(selectionEnd === undefined ||
+						!Number.isInteger(selectionStart) ||
+						!Number.isInteger(selectionEnd) ||
+						selectionStart < 0 ||
+						selectionEnd <= selectionStart)
+				) {
+					res.status(400).json({ error: "Invalid text offsets" });
+					return;
+				}
 				if (!["text", "table", "image", "code", "mermaid"].includes(targetKind)) {
 					res.status(400).json({ error: "Invalid review target type" });
 					return;
@@ -362,6 +375,8 @@ export async function startServer(options: StartServerOptions) {
 					filePath: toPosixRelative(options.docsDir, payload.node.filePath!),
 					line: anchorLine,
 					lineEnd: anchorEnd,
+					textStart: selectionStart,
+					textEnd: selectionEnd,
 					quote: String(quote),
 					kind: targetKind,
 					text: String(text).trim(),
