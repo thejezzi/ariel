@@ -6,6 +6,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import remarkGfm from 'remark-gfm';
+import { visit } from 'unist-util-visit';
 import { remarkAdmonitions } from './admonitions.js';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
@@ -15,20 +16,20 @@ import { PageData } from './types.js';
 import { extractTableOfContents } from './toc.js';
 import { normalizeAssetSrc, normalizeDocHref, titleFromName } from './utils.js';
 
-function preprocessMermaid(source: string): string {
-  return source.replace(/```mermaid\n([\s\S]*?)```/g, (_match, code: string) => {
-    const rawCode = code.trimEnd();
-    const escaped = rawCode
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    const escapedAttribute = rawCode
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-    return `\n<pre class="mermaid" data-mermaid-source="${escapedAttribute}">${escaped}</pre>\n`;
-  });
+// Turns ```mermaid fences into <pre class="mermaid"> without leaving markdown,
+// so the node keeps its source position (used for review line anchors).
+function remarkMermaid() {
+  return (tree: any) => {
+    visit(tree, 'code', (node: any) => {
+      if (node.lang !== 'mermaid') return;
+      node.data ||= {};
+      node.data.hName = 'pre';
+      node.data.hProperties = {
+        className: ['mermaid'],
+        'data-mermaid-source': node.value.trimEnd(),
+      };
+    });
+  };
 }
 
 // Matches a single-line CommonMark link reference definition, e.g.
@@ -49,15 +50,19 @@ const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
  * this pass inserts a blank line before any glued definition so the parser
  * recognises it. Fenced code blocks are left untouched.
  */
-function hoistReferenceDefinitions(source: string): string {
+// Returns the rewritten source plus a map from rewritten line number (1-based)
+// to the original line, so review anchors still point at the file on disk.
+function hoistReferenceDefinitions(source: string): { content: string; lineMap: number[] } {
   const lines = source.split('\n');
   const out: string[] = [];
+  const lineMap: number[] = [];
   let inFence = false;
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     if (FENCE_RE.test(line)) {
       inFence = !inFence;
       out.push(line);
+      lineMap.push(index + 1);
       continue;
     }
 
@@ -66,13 +71,21 @@ function hoistReferenceDefinitions(source: string): string {
       // Only hoist when glued to a non-empty, non-definition line.
       if (previous !== undefined && previous !== '' && !REFERENCE_DEFINITION_RE.test(previous)) {
         out.push('');
+        lineMap.push(index + 1);
       }
     }
 
     out.push(line);
+    lineMap.push(index + 1);
   }
 
-  return out.join('\n');
+  return { content: out.join('\n'), lineMap };
+}
+
+// Frontmatter is stripped before parsing, so its lines shift every position.
+function frontmatterLineCount(source: string): number {
+  const match = source.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/);
+  return match ? match[0].split('\n').length - 1 : 0;
 }
 
 const prettyCodeOptions = {
@@ -105,11 +118,48 @@ function extractAnchorIds(html: string): string[] {
   return [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
 }
 
+const REVIEW_ANCHOR_TAGS = new Set([
+  'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'li', 'pre', 'table', 'blockquote', 'div',
+]);
+
+// Tags block elements with the line of their markdown source so the review UI
+// anchors a comment on a block instead of guessing from the rendered DOM.
+// Runs as a rehype plugin, so props go on `properties`, not `data.hProperties`.
+function addSourceLines(mapLine: (line: number) => number) {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any) => {
+      if (!REVIEW_ANCHOR_TAGS.has(node.tagName) || !node.position) return;
+      const props = (node.properties ??= {});
+      props['data-md-line'] = String(mapLine(node.position.start.line));
+      props['data-md-end-line'] = String(mapLine(node.position.end.line));
+    });
+  };
+}
+
+// remarkMermaid renames the code node to <pre>, which mdast-util-to-hast still
+// wraps in an outer <pre>. Drop that wrapper so the diagram is one element.
+function unwrapMermaid() {
+  return (tree: any) => {
+    visit(tree, 'element', (node: any, index, parent: any) => {
+      if (node.tagName !== 'pre' || !parent || index === undefined) return;
+      const children = node.children.filter((child: any) => child.type === 'element');
+      const only = children[0];
+      if (children.length !== 1 || only.tagName !== 'pre') return;
+      if (!only.properties?.className?.includes('mermaid')) return;
+      parent.children[index] = only;
+    });
+  };
+}
+
 export async function renderDocument(filePath: string, routePath: string, _docsDir?: string): Promise<PageData> {
   const source = await fs.readFile(filePath, 'utf8');
   const { content, data } = matter(source);
   const extension = path.extname(filePath).toLowerCase();
-  const preparedContent = preprocessMermaid(hoistReferenceDefinitions(content));
+  const frontmatterOffset = frontmatterLineCount(source);
+  const { content: preparedContent, lineMap } = hoistReferenceDefinitions(content);
+  const mapLine = (line: number) =>
+    frontmatterOffset + (lineMap[line - 1] ?? line);
 
   const isMdx = extension === '.mdx';
 
@@ -117,12 +167,14 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
     outputFormat: 'function-body',
     development: false,
     format: isMdx ? 'mdx' : 'md',
-    remarkPlugins: [remarkGfm, remarkAdmonitions],
+    remarkPlugins: [remarkGfm, remarkMermaid, remarkAdmonitions],
     rehypePlugins: [
       ...isMdx ? [] : [rehypeRaw],
       rehypeSlug,
       [rehypeAutolinkHeadings, { behavior: 'wrap' }],
       [rehypePrettyCode, prettyCodeOptions],
+      unwrapMermaid,
+      [addSourceLines, mapLine],
     ],
   });
 

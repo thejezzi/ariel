@@ -933,6 +933,7 @@ function enhanceContent() {
 
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
+	enhanceReviewableBlocks();
 }
 
 function setPageProcessingToast(
@@ -944,6 +945,376 @@ function setPageProcessingToast(
 	toast.hidden = !visible;
 	toast.textContent = message;
 }
+
+const reviewState = {
+	enabled: document.body.dataset.review === "on",
+	comments: [],
+	markdown: "",
+	draft: null,
+	pendingScreenshot: null,
+	saving: false,
+};
+
+function currentRoute() {
+	return state.page?.routePath || "";
+}
+
+function commentAnchorText(comment) {
+	return comment.lineEnd > comment.line
+		? `${comment.filePath}:${comment.line}-${comment.lineEnd}`
+		: `${comment.filePath}:${comment.line}`;
+}
+
+async function loadReviewState() {
+	const response = await fetch("/api/review");
+	if (!response.ok) return;
+	applyReviewState(await response.json());
+}
+
+function applyReviewState(data) {
+	reviewState.comments = data.comments || [];
+	reviewState.markdown = data.markdown || "";
+	renderReviewPanel();
+	markReviewedBlocks();
+}
+
+function renderReviewPanel() {
+	const count = reviewState.comments.length;
+	const badge = document.getElementById("review-toggle-count");
+	if (badge) {
+		badge.textContent = String(count);
+		badge.hidden = count === 0;
+	}
+	const panelCount = document.getElementById("review-count");
+	if (panelCount) panelCount.textContent = String(count);
+
+	const list = document.getElementById("review-list");
+	if (!list) return;
+
+	if (!count) {
+		list.innerHTML =
+			'<p class="review-empty">Hover a block and press + to comment. Comments are saved to <code>.ariel/review.md</code>.</p>';
+		return;
+	}
+
+	list.innerHTML = "";
+	for (const comment of [...reviewState.comments].sort(
+		(a, b) => a.number - b.number,
+	)) {
+		const item = document.createElement("article");
+		item.className = "review-item";
+		if (comment.routePath === currentRoute()) item.classList.add("review-item-here");
+
+		const head = document.createElement("div");
+		head.className = "review-item-head";
+
+		const anchor = document.createElement("button");
+		anchor.type = "button";
+		anchor.className = "review-item-anchor";
+		anchor.textContent = `${comment.number}. ${commentAnchorText(comment)}`;
+		anchor.addEventListener("click", () => jumpToComment(comment));
+
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.className = "review-item-remove";
+		remove.textContent = "×";
+		remove.setAttribute("aria-label", "Delete comment");
+		remove.addEventListener("click", () => deleteComment(comment));
+
+		head.append(anchor, remove);
+		item.appendChild(head);
+
+		const text = document.createElement("p");
+		text.className = "review-item-text";
+		text.textContent = comment.text;
+		item.appendChild(text);
+
+		if (comment.screenshot) {
+			const img = document.createElement("img");
+			img.className = "review-item-shot";
+			img.src = `/review-assets/${comment.screenshot}`;
+			img.alt = "Screenshot for this comment";
+			img.loading = "lazy";
+			item.appendChild(img);
+		}
+
+		list.appendChild(item);
+	}
+}
+
+async function jumpToComment(comment) {
+	if (comment.routePath !== currentRoute()) {
+		await navigate(comment.routePath);
+	}
+	const block = findBlockByLine(comment.line);
+	if (!block) return;
+	block.scrollIntoView({ block: "center", behavior: "smooth" });
+	block.classList.add("review-block-flash");
+	setTimeout(() => block.classList.remove("review-block-flash"), 1200);
+}
+
+async function deleteComment(comment) {
+	if (!window.confirm(`Delete comment ${comment.number}?`)) return;
+	const response = await fetch(`/api/review/${comment.id}`, { method: "DELETE" });
+	if (!response.ok) return;
+	applyReviewState(await response.json());
+}
+
+function openReviewPanel(open = true) {
+	const panel = document.getElementById("review-panel");
+	if (panel) panel.hidden = !open;
+}
+
+function reviewableBlocks() {
+	return [...document.querySelectorAll("#page-content [data-md-line]")];
+}
+
+function findBlockByLine(line) {
+	return (
+		reviewableBlocks()
+			.filter((block) => Number(block.dataset.mdLine || "0") <= line)
+			.pop() || null
+	);
+}
+
+function markReviewedBlocks() {
+	if (!reviewState.enabled) return;
+	const here = reviewState.comments.filter(
+		(comment) => comment.routePath === currentRoute(),
+	);
+	document.querySelectorAll(".review-block-commented").forEach((block) => {
+		block.classList.remove("review-block-commented");
+	});
+	for (const comment of here) {
+		for (const block of reviewableBlocks()) {
+			const start = Number(block.dataset.mdLine || "0");
+			const end = Number(block.dataset.mdEndLine || "0");
+			if (comment.line >= start && comment.line <= end) {
+				block.classList.add("review-block-commented");
+			}
+		}
+	}
+}
+
+function blockText(block) {
+	// The "+" affordance lives inside the block, so read from a copy without it.
+	const clone = block.cloneNode(true);
+	clone.querySelectorAll(".review-block-add").forEach((node) => node.remove());
+	return (clone.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function enhanceReviewableBlocks() {
+	if (!reviewState.enabled) return;
+	for (const block of reviewableBlocks()) {
+		if (block.dataset.reviewReady) continue;
+		block.dataset.reviewReady = "1";
+		block.classList.add("review-block");
+
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "review-block-add";
+		button.textContent = "+";
+		button.setAttribute("aria-label", "Comment on this block");
+		button.addEventListener("click", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			openCommentDialog(block);
+		});
+		block.appendChild(button);
+	}
+}
+
+function ensureCommentDialog() {
+	return document.getElementById("comment-dialog");
+}
+
+function openCommentDialog(block) {
+	const dialog = ensureCommentDialog();
+	if (!dialog) return;
+
+	reviewState.draft = {
+		line: Number(block.dataset.mdLine || "1"),
+		lineEnd: Number(block.dataset.mdEndLine || block.dataset.mdLine || "1"),
+		quote: blockText(block).slice(0, 240),
+	};
+	reviewState.pendingScreenshot = null;
+
+	document.getElementById("comment-anchor").textContent =
+		reviewState.draft.lineEnd > reviewState.draft.line
+			? `Line ${reviewState.draft.line}–${reviewState.draft.lineEnd}`
+			: `Line ${reviewState.draft.line}`;
+	document.getElementById("comment-quote").textContent =
+		reviewState.draft.quote || "(empty block)";
+	document.getElementById("comment-text").value = "";
+	document.getElementById("comment-text").placeholder =
+		"What should change? Cmd+V pastes a screenshot.";
+	updateShotPreview();
+
+	if (typeof dialog.showModal === "function") dialog.showModal();
+	else dialog.setAttribute("open", "open");
+	queueMicrotask(() => document.getElementById("comment-text")?.focus());
+}
+
+function updateShotPreview() {
+	const wrap = document.getElementById("comment-shot");
+	const img = document.getElementById("comment-shot-img");
+	const toggle = document.getElementById("comment-capture-toggle");
+	if (!wrap || !img) return;
+
+	if (reviewState.pendingScreenshot) {
+		img.src = `/review-assets/${reviewState.pendingScreenshot}`;
+		wrap.hidden = false;
+		if (toggle) toggle.checked = false;
+	} else {
+		wrap.hidden = true;
+		img.removeAttribute("src");
+	}
+}
+
+async function uploadPastedScreenshot(file) {
+	const buffer = await file.arrayBuffer();
+	const response = await fetch("/api/review/screenshots", {
+		method: "POST",
+		headers: { "Content-Type": "image/png" },
+		body: buffer,
+	});
+	if (!response.ok) throw new Error("Screenshot upload failed");
+	const data = await response.json();
+	reviewState.pendingScreenshot = data.screenshot;
+	updateShotPreview();
+}
+
+async function saveComment() {
+	if (reviewState.saving || !reviewState.draft) return;
+	const text = document.getElementById("comment-text")?.value?.trim() || "";
+	if (!text) return;
+
+	const toggle = document.getElementById("comment-capture-toggle");
+	const capture = Boolean(toggle?.checked) && !reviewState.pendingScreenshot;
+
+	reviewState.saving = true;
+	const saveButton = document.getElementById("comment-save");
+	if (saveButton) saveButton.disabled = true;
+	try {
+		const response = await fetch("/api/review", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				routePath: currentRoute(),
+				line: reviewState.draft.line,
+				lineEnd: reviewState.draft.lineEnd,
+				quote: reviewState.draft.quote,
+				text,
+				screenshot: capture
+					? true
+					: reviewState.pendingScreenshot || undefined,
+			}),
+		});
+		if (!response.ok) throw new Error("Saving the comment failed");
+		applyReviewState(await response.json());
+		document.getElementById("comment-dialog")?.close();
+		openReviewPanel(true);
+	} catch (error) {
+		console.error(error);
+		if (saveButton) saveButton.textContent = "Failed — retry";
+		setTimeout(() => {
+			if (saveButton) saveButton.textContent = "Save";
+		}, 1500);
+	} finally {
+		reviewState.saving = false;
+		if (saveButton) saveButton.disabled = false;
+	}
+}
+
+async function copyReview() {
+	const response = await fetch("/api/review/markdown");
+	if (!response.ok) return;
+	const markdown = await response.text();
+	try {
+		await navigator.clipboard.writeText(markdown);
+		setReviewHint(`Copied ${reviewState.comments.length} comments`);
+	} catch {
+		// Clipboard needs a secure context; show the text for manual copying.
+		setReviewHint("Copy failed — see .ariel/review.md");
+		window.open("/api/review/markdown", "_blank");
+	}
+}
+
+function setReviewHint(message) {
+	const hint = document.getElementById("review-hint");
+	if (!hint) return;
+	hint.textContent = message;
+	setTimeout(() => {
+		if (hint.textContent === message) hint.textContent = "";
+	}, 2500);
+}
+
+function initReview() {
+	const toggle = document.getElementById("review-toggle");
+	const panel = document.getElementById("review-panel");
+	if (!reviewState.enabled) {
+		toggle?.remove();
+		panel?.remove();
+		document.getElementById("comment-dialog")?.remove();
+		return;
+	}
+	if (!toggle || !panel) return;
+
+	toggle.addEventListener("click", () => openReviewPanel(panel.hidden));
+	document
+		.getElementById("review-close")
+		?.addEventListener("click", () => openReviewPanel(false));
+	document
+		.getElementById("review-copy")
+		?.addEventListener("click", () => copyReview().catch(console.error));
+	document
+		.getElementById("comment-cancel")
+		?.addEventListener("click", () =>
+			document.getElementById("comment-dialog")?.close(),
+		);
+	document
+		.getElementById("comment-shot-remove")
+		?.addEventListener("click", () => {
+			reviewState.pendingScreenshot = null;
+			const toggleInput = document.getElementById("comment-capture-toggle");
+			if (toggleInput) toggleInput.checked = true;
+			updateShotPreview();
+		});
+
+	const form = document.querySelector(".comment-form");
+	form?.addEventListener("submit", (event) => {
+		event.preventDefault();
+		saveComment().catch(console.error);
+	});
+
+	document
+		.getElementById("comment-text")
+		?.addEventListener("keydown", (event) => {
+			if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+				event.preventDefault();
+				saveComment().catch(console.error);
+			}
+		});
+
+	document
+		.getElementById("comment-text")
+		?.addEventListener("paste", (event) => {
+			const item = [...(event.clipboardData?.items || [])].find((entry) =>
+				entry.type.startsWith("image/"),
+			);
+			if (!item) return;
+			const file = item.getAsFile();
+			if (!file) return;
+			event.preventDefault();
+			uploadPastedScreenshot(file).catch((error) => {
+				console.error(error);
+				setReviewHint("Screenshot upload failed");
+			});
+		});
+
+	loadReviewState().catch(console.error);
+}
+
 
 async function navigate(routePath, push = true) {
 	const [rawRoutePath, hash = ""] = routePath.split("#");
@@ -964,6 +1335,7 @@ async function navigate(routePath, push = true) {
 	renderBreadcrumbs(data.page.routePath);
 	renderToc(data.page.tableOfContents || []);
 	enhanceContent();
+	markReviewedBlocks();
 	syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 
 	const targetUrl = `/${resolvedRoutePath}${hash ? `#${hash}` : ""}`;
@@ -989,6 +1361,7 @@ async function navigate(routePath, push = true) {
 				processedData.page.html;
 			renderToc(processedData.page.tableOfContents || []);
 			enhanceContent();
+			markReviewedBlocks();
 			syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 			await renderMermaid();
 			if (!scrollToHash(hash ? `#${hash}` : "")) highlightSearchMatches();
@@ -1008,6 +1381,7 @@ window.addEventListener("popstate", () => {
 
 initTheme();
 initSearch();
+initReview();
 initReload();
 
 function getReloadMode() {
@@ -1086,3 +1460,4 @@ function initReload() {
 			document.getElementById("page-content").textContent = error.message;
 		});
 })();
+

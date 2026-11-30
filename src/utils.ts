@@ -6,6 +6,7 @@ export const IGNORED_DIR_NAMES = [
 	"node_modules",
 	".git",
 	".a5c",
+	".ariel",
 	"dist",
 	"coverage",
 ];

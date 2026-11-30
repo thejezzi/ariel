@@ -126,3 +126,42 @@ describe("startServer reload stream", () => {
 		}
 	});
 });
+
+describe("review mode", () => {
+	const get = async (port: number, pathname: string) => {
+		const res = await fetch(`http://127.0.0.1:${port}${pathname}`);
+		return { status: res.status, body: await res.text() };
+	};
+
+	it("is off by default", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+
+		const server = await startServer({ docsDir: root, port: 0 });
+		try {
+			// The SPA catch-all answers unknown API paths with HTML, so the check
+			// is that no review state comes back, not a specific status.
+			expect((await get(server.port, "/api/review")).body).not.toContain(
+				'"comments"',
+			);
+			expect((await get(server.port, "/")).body).not.toContain('data-review="on"');
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("serves review endpoints when enabled", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		try {
+			const state = await get(server.port, "/api/review");
+			expect(state.status).toBe(200);
+			expect(JSON.parse(state.body).comments).toEqual([]);
+			expect((await get(server.port, "/")).body).toContain('data-review="on"');
+		} finally {
+			await server.close();
+		}
+	});
+});

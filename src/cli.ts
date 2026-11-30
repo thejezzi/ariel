@@ -10,6 +10,7 @@ import { startServer } from './server.js';
 interface RunOptions {
   port: string;
   open: boolean;
+  review: boolean;
 }
 
 async function runApp(targetPath: string, options: RunOptions) {
@@ -18,7 +19,12 @@ async function runApp(targetPath: string, options: RunOptions) {
   const target = await resolveDocsTarget(resolvedTargetPath);
   const preferredPort = Number(options.port);
   const port = await findAvailablePort(preferredPort);
-  const server = await startServer({ docsDir: target.docsDir, port, singleFile: target.singleFile });
+  const server = await startServer({
+    docsDir: target.docsDir,
+    port,
+    singleFile: target.singleFile,
+    review: options.review,
+  });
   const url = `http://localhost:${server.port}/${server.site.startPage}`;
   if (server.port !== preferredPort) {
     console.error(`Port ${preferredPort} is busy, using ${server.port} instead.`);
@@ -36,6 +42,7 @@ program
   .argument('[path]', 'docs directory, project folder containing ./docs, or a single .md/.mdx file', '.')
   .option('-p, --port <port>', 'port to listen on', '3232')
   .option('--no-open', 'do not open the browser automatically')
+  .option('--review', 'enable review mode: comment on blocks, screenshots, copy as markdown', false)
   .action(async (targetPath, options) => {
     await runApp(targetPath, options as RunOptions);
   });

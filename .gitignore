@@ -4,3 +4,5 @@ node_modules
 /.tmp-test-docs
 /.a5c/runs
 /.a5c
+.DS_Store
+/.ariel
