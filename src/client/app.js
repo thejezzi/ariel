@@ -933,7 +933,7 @@ function enhanceContent() {
 
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
-	enhanceReviewableBlocks();
+	hideSelectionToolbar();
 }
 
 function setPageProcessingToast(
@@ -948,373 +948,219 @@ function setPageProcessingToast(
 
 const reviewState = {
 	enabled: document.body.dataset.review === "on",
-	comments: [],
-	markdown: "",
-	draft: null,
-	pendingScreenshot: null,
+	selection: null,
+	screenshot: null,
 	saving: false,
+	uploading: false,
 };
 
 function currentRoute() {
 	return state.page?.routePath || "";
 }
 
-function commentAnchorText(comment) {
-	return comment.lineEnd > comment.line
-		? `${comment.filePath}:${comment.line}-${comment.lineEnd}`
-		: `${comment.filePath}:${comment.line}`;
+function hideSelectionToolbar() {
+	const toolbar = document.getElementById("selection-toolbar");
+	if (toolbar) toolbar.hidden = true;
 }
 
-async function loadReviewState() {
-	const response = await fetch("/api/review");
-	if (!response.ok) return;
-	applyReviewState(await response.json());
+function showSelectionToolbar() {
+	if (!reviewState.enabled || !reviewState.selection) return;
+	const toolbar = document.getElementById("selection-toolbar");
+	if (toolbar) toolbar.hidden = false;
 }
 
-function applyReviewState(data) {
-	reviewState.comments = data.comments || [];
-	reviewState.markdown = data.markdown || "";
-	renderReviewPanel();
-	markReviewedBlocks();
-}
-
-function renderReviewPanel() {
-	const count = reviewState.comments.length;
-	const badge = document.getElementById("review-toggle-count");
-	if (badge) {
-		badge.textContent = String(count);
-		badge.hidden = count === 0;
-	}
-	const panelCount = document.getElementById("review-count");
-	if (panelCount) panelCount.textContent = String(count);
-
-	const list = document.getElementById("review-list");
-	if (!list) return;
-
-	if (!count) {
-		list.innerHTML =
-			'<p class="review-empty">Hover a block and press + to comment. Comments are saved to <code>.ariel/review.md</code>.</p>';
+function captureSelection() {
+	if (!reviewState.enabled || document.getElementById("comment-dialog")?.open) return;
+	const selection = window.getSelection();
+	const content = document.getElementById("page-content");
+	if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+		hideSelectionToolbar();
 		return;
 	}
-
-	list.innerHTML = "";
-	for (const comment of [...reviewState.comments].sort(
-		(a, b) => a.number - b.number,
-	)) {
-		const item = document.createElement("article");
-		item.className = "review-item";
-		if (comment.routePath === currentRoute()) item.classList.add("review-item-here");
-
-		const head = document.createElement("div");
-		head.className = "review-item-head";
-
-		const anchor = document.createElement("button");
-		anchor.type = "button";
-		anchor.className = "review-item-anchor";
-		anchor.textContent = `${comment.number}. ${commentAnchorText(comment)}`;
-		anchor.addEventListener("click", () => jumpToComment(comment));
-
-		const remove = document.createElement("button");
-		remove.type = "button";
-		remove.className = "review-item-remove";
-		remove.textContent = "×";
-		remove.setAttribute("aria-label", "Delete comment");
-		remove.addEventListener("click", () => deleteComment(comment));
-
-		head.append(anchor, remove);
-		item.appendChild(head);
-
-		const text = document.createElement("p");
-		text.className = "review-item-text";
-		text.textContent = comment.text;
-		item.appendChild(text);
-
-		if (comment.screenshot) {
-			const img = document.createElement("img");
-			img.className = "review-item-shot";
-			img.src = `/review-assets/${comment.screenshot}`;
-			img.alt = "Screenshot for this comment";
-			img.loading = "lazy";
-			item.appendChild(img);
-		}
-
-		list.appendChild(item);
+	const range = selection.getRangeAt(0);
+	const ancestor = range.commonAncestorContainer;
+	const quote = selection.toString().replace(/\s+/g, " ").trim();
+	const blocks = content
+		? [...content.querySelectorAll("[data-md-line]")].filter((block) =>
+				range.intersectsNode(block),
+			)
+		: [];
+	if (!content?.contains(ancestor) || !blocks.length || !quote) {
+		hideSelectionToolbar();
+		return;
 	}
-}
-
-async function jumpToComment(comment) {
-	if (comment.routePath !== currentRoute()) {
-		await navigate(comment.routePath);
-	}
-	const block = findBlockByLine(comment.line);
-	if (!block) return;
-	block.scrollIntoView({ block: "center", behavior: "smooth" });
-	block.classList.add("review-block-flash");
-	setTimeout(() => block.classList.remove("review-block-flash"), 1200);
-}
-
-async function deleteComment(comment) {
-	if (!window.confirm(`Delete comment ${comment.number}?`)) return;
-	const response = await fetch(`/api/review/${comment.id}`, { method: "DELETE" });
-	if (!response.ok) return;
-	applyReviewState(await response.json());
-}
-
-function openReviewPanel(open = true) {
-	const panel = document.getElementById("review-panel");
-	if (panel) panel.hidden = !open;
-}
-
-function reviewableBlocks() {
-	return [...document.querySelectorAll("#page-content [data-md-line]")];
-}
-
-function findBlockByLine(line) {
-	return (
-		reviewableBlocks()
-			.filter((block) => Number(block.dataset.mdLine || "0") <= line)
-			.pop() || null
-	);
-}
-
-function markReviewedBlocks() {
-	if (!reviewState.enabled) return;
-	const here = reviewState.comments.filter(
-		(comment) => comment.routePath === currentRoute(),
-	);
-	document.querySelectorAll(".review-block-commented").forEach((block) => {
-		block.classList.remove("review-block-commented");
-	});
-	for (const comment of here) {
-		for (const block of reviewableBlocks()) {
-			const start = Number(block.dataset.mdLine || "0");
-			const end = Number(block.dataset.mdEndLine || "0");
-			if (comment.line >= start && comment.line <= end) {
-				block.classList.add("review-block-commented");
-			}
-		}
-	}
-}
-
-function blockText(block) {
-	// The "+" affordance lives inside the block, so read from a copy without it.
-	const clone = block.cloneNode(true);
-	clone.querySelectorAll(".review-block-add").forEach((node) => node.remove());
-	return (clone.textContent || "").replace(/\s+/g, " ").trim();
-}
-
-function enhanceReviewableBlocks() {
-	if (!reviewState.enabled) return;
-	for (const block of reviewableBlocks()) {
-		if (block.dataset.reviewReady) continue;
-		block.dataset.reviewReady = "1";
-		block.classList.add("review-block");
-
-		const button = document.createElement("button");
-		button.type = "button";
-		button.className = "review-block-add";
-		button.textContent = "+";
-		button.setAttribute("aria-label", "Comment on this block");
-		button.addEventListener("click", (event) => {
-			event.preventDefault();
-			event.stopPropagation();
-			openCommentDialog(block);
-		});
-		block.appendChild(button);
-	}
-}
-
-function ensureCommentDialog() {
-	return document.getElementById("comment-dialog");
-}
-
-function openCommentDialog(block) {
-	const dialog = ensureCommentDialog();
-	if (!dialog) return;
-
-	reviewState.draft = {
-		line: Number(block.dataset.mdLine || "1"),
-		lineEnd: Number(block.dataset.mdEndLine || block.dataset.mdLine || "1"),
-		quote: blockText(block).slice(0, 240),
+	const rect = range.getBoundingClientRect();
+	reviewState.selection = {
+		line: Math.min(...blocks.map((block) => Number(block.dataset.mdLine || "1"))),
+		lineEnd: Math.max(
+			...blocks.map((block) =>
+				Number(block.dataset.mdEndLine || block.dataset.mdLine || "1"),
+			),
+		),
+		quote,
+		top: Math.max(8, rect.top - 52),
+		left: Math.max(8, Math.min(window.innerWidth - 380, rect.left)),
 	};
-	reviewState.pendingScreenshot = null;
-
-	document.getElementById("comment-anchor").textContent =
-		reviewState.draft.lineEnd > reviewState.draft.line
-			? `Line ${reviewState.draft.line}–${reviewState.draft.lineEnd}`
-			: `Line ${reviewState.draft.line}`;
-	document.getElementById("comment-quote").textContent =
-		reviewState.draft.quote || "(empty block)";
-	document.getElementById("comment-text").value = "";
-	document.getElementById("comment-text").placeholder =
-		"What should change? Cmd+V pastes a screenshot.";
-	updateShotPreview();
-
-	if (typeof dialog.showModal === "function") dialog.showModal();
-	else dialog.setAttribute("open", "open");
-	queueMicrotask(() => document.getElementById("comment-text")?.focus());
+	const toolbar = document.getElementById("selection-toolbar");
+	toolbar.style.left = `${reviewState.selection.left}px`;
+	toolbar.style.top = `${reviewState.selection.top}px`;
+	showSelectionToolbar();
 }
 
-function updateShotPreview() {
-	const wrap = document.getElementById("comment-shot");
-	const img = document.getElementById("comment-shot-img");
-	const toggle = document.getElementById("comment-capture-toggle");
-	if (!wrap || !img) return;
+function openSelectionComment() {
+	if (!reviewState.selection) return;
+	const dialog = document.getElementById("comment-dialog");
+	dialog.style.left = `${reviewState.selection.left}px`;
+	dialog.style.top = `${reviewState.selection.top}px`;
+	document.getElementById("comment-quote").textContent = reviewState.selection.quote;
+	document.getElementById("comment-text").value = "";
+	document.getElementById("comment-error").hidden = true;
+	reviewState.screenshot = null;
+	updateCommentScreenshot();
+	hideSelectionToolbar();
+	dialog.show();
+	const bounds = dialog.getBoundingClientRect();
+	dialog.style.top = `${Math.max(8, Math.min(reviewState.selection.top, window.innerHeight - bounds.height - 8))}px`;
+	dialog.style.left = `${Math.max(8, Math.min(reviewState.selection.left, window.innerWidth - bounds.width - 8))}px`;
+	document.getElementById("comment-text").focus();
+}
 
-	if (reviewState.pendingScreenshot) {
-		img.src = `/review-assets/${reviewState.pendingScreenshot}`;
-		wrap.hidden = false;
-		if (toggle) toggle.checked = false;
-	} else {
-		wrap.hidden = true;
-		img.removeAttribute("src");
+function initTextReview() {
+	if (!reviewState.enabled) return;
+	const toolbar = document.getElementById("selection-toolbar");
+	toolbar.addEventListener("mousedown", (event) => event.preventDefault());
+	toolbar.addEventListener("click", openSelectionComment);
+	document.addEventListener("mouseup", captureSelection);
+	document.addEventListener("keyup", captureSelection);
+	document.addEventListener("scroll", hideSelectionToolbar, true);
+	document.addEventListener("mousedown", (event) => {
+		if (!event.target.closest("#selection-toolbar, #comment-dialog")) {
+			hideSelectionToolbar();
+		}
+	});
+}
+
+function updateCommentScreenshot() {
+	const preview = document.getElementById("comment-shot");
+	preview.hidden = !reviewState.screenshot;
+	if (reviewState.screenshot) {
+		document.getElementById("comment-shot-img").src =
+			`/review-assets/${reviewState.screenshot}`;
 	}
 }
 
 async function uploadPastedScreenshot(file) {
-	const buffer = await file.arrayBuffer();
-	const response = await fetch("/api/review/screenshots", {
-		method: "POST",
-		headers: { "Content-Type": "image/png" },
-		body: buffer,
-	});
-	if (!response.ok) throw new Error("Screenshot upload failed");
-	const data = await response.json();
-	reviewState.pendingScreenshot = data.screenshot;
-	updateShotPreview();
-}
-
-async function saveComment() {
-	if (reviewState.saving || !reviewState.draft) return;
-	const text = document.getElementById("comment-text")?.value?.trim() || "";
-	if (!text) return;
-
-	const toggle = document.getElementById("comment-capture-toggle");
-	const capture = Boolean(toggle?.checked) && !reviewState.pendingScreenshot;
-
-	reviewState.saving = true;
-	const saveButton = document.getElementById("comment-save");
-	if (saveButton) saveButton.disabled = true;
+	reviewState.uploading = true;
+	document.getElementById("comment-save").disabled = true;
 	try {
-		const response = await fetch("/api/review", {
+		const response = await fetch("/api/review/screenshots", {
 			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				routePath: currentRoute(),
-				line: reviewState.draft.line,
-				lineEnd: reviewState.draft.lineEnd,
-				quote: reviewState.draft.quote,
-				text,
-				screenshot: capture
-					? true
-					: reviewState.pendingScreenshot || undefined,
-			}),
+			headers: { "Content-Type": "image/png" },
+			body: file,
 		});
-		if (!response.ok) throw new Error("Saving the comment failed");
-		applyReviewState(await response.json());
-		document.getElementById("comment-dialog")?.close();
-		openReviewPanel(true);
-	} catch (error) {
-		console.error(error);
-		if (saveButton) saveButton.textContent = "Failed — retry";
-		setTimeout(() => {
-			if (saveButton) saveButton.textContent = "Save";
-		}, 1500);
+		if (!response.ok) throw new Error("Screenshot upload failed");
+		reviewState.screenshot = (await response.json()).screenshot;
+		updateCommentScreenshot();
 	} finally {
-		reviewState.saving = false;
-		if (saveButton) saveButton.disabled = false;
+		reviewState.uploading = false;
+		document.getElementById("comment-save").disabled = false;
 	}
 }
 
 async function copyReview() {
 	const response = await fetch("/api/review/markdown");
 	if (!response.ok) return;
-	const markdown = await response.text();
 	try {
-		await navigator.clipboard.writeText(markdown);
-		setReviewHint(`Copied ${reviewState.comments.length} comments`);
+		await navigator.clipboard.writeText(await response.text());
+		document.getElementById("review-export").textContent = "Copied review";
+		setTimeout(() => updateReviewCount(), 1500);
 	} catch {
-		// Clipboard needs a secure context; show the text for manual copying.
-		setReviewHint("Copy failed — see .ariel/review.md");
-		window.open("/api/review/markdown", "_blank");
+		document.getElementById("review-export").textContent =
+			"Copy failed — use .ariel/review.md";
 	}
 }
 
-function setReviewHint(message) {
-	const hint = document.getElementById("review-hint");
-	if (!hint) return;
-	hint.textContent = message;
-	setTimeout(() => {
-		if (hint.textContent === message) hint.textContent = "";
-	}, 2500);
+function updateReviewCount(count) {
+	const button = document.getElementById("review-export");
+	if (count === undefined) {
+		button.textContent = "Copy review";
+		return;
+	}
+	button.textContent = count ? `Copy review (${count})` : "Copy review";
+}
+
+async function saveComment() {
+	if (reviewState.saving || reviewState.uploading || !reviewState.selection) return;
+	const text = document.getElementById("comment-text")?.value?.trim();
+	if (!text) return;
+	reviewState.saving = true;
+	document.getElementById("comment-save").disabled = true;
+	try {
+		const response = await fetch("/api/review", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				routePath: currentRoute(),
+				...reviewState.selection,
+				text,
+				screenshot: reviewState.screenshot || undefined,
+			}),
+		});
+		if (!response.ok) throw new Error("Saving the comment failed");
+		const store = await response.json();
+		updateReviewCount(store.comments.length);
+		document.getElementById("comment-dialog").close();
+		window.getSelection()?.removeAllRanges();
+	} catch (error) {
+		console.error(error);
+		document.getElementById("comment-error").hidden = false;
+	} finally {
+		reviewState.saving = false;
+		document.getElementById("comment-save").disabled = false;
+	}
 }
 
 function initReview() {
-	const toggle = document.getElementById("review-toggle");
-	const panel = document.getElementById("review-panel");
 	if (!reviewState.enabled) {
-		toggle?.remove();
-		panel?.remove();
+		document.getElementById("selection-toolbar")?.remove();
 		document.getElementById("comment-dialog")?.remove();
+		document.getElementById("review-export")?.remove();
 		return;
 	}
-	if (!toggle || !panel) return;
-
-	toggle.addEventListener("click", () => openReviewPanel(panel.hidden));
-	document
-		.getElementById("review-close")
-		?.addEventListener("click", () => openReviewPanel(false));
-	document
-		.getElementById("review-copy")
-		?.addEventListener("click", () => copyReview().catch(console.error));
-	document
-		.getElementById("comment-cancel")
-		?.addEventListener("click", () =>
-			document.getElementById("comment-dialog")?.close(),
-		);
-	document
-		.getElementById("comment-shot-remove")
-		?.addEventListener("click", () => {
-			reviewState.pendingScreenshot = null;
-			const toggleInput = document.getElementById("comment-capture-toggle");
-			if (toggleInput) toggleInput.checked = true;
-			updateShotPreview();
-		});
-
-	const form = document.querySelector(".comment-form");
-	form?.addEventListener("submit", (event) => {
+	document.querySelector(".comment-form")?.addEventListener("submit", (event) => {
 		event.preventDefault();
 		saveComment().catch(console.error);
 	});
-
-	document
-		.getElementById("comment-text")
-		?.addEventListener("keydown", (event) => {
-			if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-				event.preventDefault();
-				saveComment().catch(console.error);
-			}
-		});
-
-	document
-		.getElementById("comment-text")
-		?.addEventListener("paste", (event) => {
-			const item = [...(event.clipboardData?.items || [])].find((entry) =>
-				entry.type.startsWith("image/"),
-			);
-			if (!item) return;
-			const file = item.getAsFile();
-			if (!file) return;
+	document.getElementById("comment-cancel")?.addEventListener("click", () =>
+		document.getElementById("comment-dialog")?.close(),
+	);
+	document.getElementById("comment-text")?.addEventListener("keydown", (event) => {
+		if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
 			event.preventDefault();
-			uploadPastedScreenshot(file).catch((error) => {
-				console.error(error);
-				setReviewHint("Screenshot upload failed");
-			});
-		});
-
-	loadReviewState().catch(console.error);
+			saveComment().catch(console.error);
+		}
+	});
+	document.getElementById("comment-text")?.addEventListener("paste", (event) => {
+		const file = [...(event.clipboardData?.items || [])]
+			.find((item) => item.type === "image/png")
+			?.getAsFile();
+		if (!file) return;
+		event.preventDefault();
+		uploadPastedScreenshot(file).catch(console.error);
+	});
+	document.getElementById("comment-shot-remove")?.addEventListener("click", () => {
+		reviewState.screenshot = null;
+		updateCommentScreenshot();
+	});
+	document.getElementById("review-export")?.addEventListener("click", () =>
+		copyReview().catch(console.error),
+	);
+	fetch("/api/review")
+		.then((response) => response.json())
+		.then((store) => updateReviewCount(store.comments.length))
+		.catch(console.error);
+	initTextReview();
 }
-
 
 async function navigate(routePath, push = true) {
 	const [rawRoutePath, hash = ""] = routePath.split("#");
@@ -1335,7 +1181,6 @@ async function navigate(routePath, push = true) {
 	renderBreadcrumbs(data.page.routePath);
 	renderToc(data.page.tableOfContents || []);
 	enhanceContent();
-	markReviewedBlocks();
 	syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 
 	const targetUrl = `/${resolvedRoutePath}${hash ? `#${hash}` : ""}`;
@@ -1356,12 +1201,14 @@ async function navigate(routePath, push = true) {
 			)
 				return;
 			if (state.page?.routePath !== resolvedRoutePath) return;
+			const previousHtml = state.page.html;
 			state.page = processedData.page;
+			// Link validation must not wipe a text selection when nothing changed.
+			if (processedData.page.html === previousHtml) return;
 			document.getElementById("page-content").innerHTML =
 				processedData.page.html;
 			renderToc(processedData.page.tableOfContents || []);
 			enhanceContent();
-			markReviewedBlocks();
 			syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 			await renderMermaid();
 			if (!scrollToHash(hash ? `#${hash}` : "")) highlightSearchMatches();

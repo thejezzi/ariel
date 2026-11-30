@@ -98,6 +98,42 @@ describe("startServer reload stream", () => {
 		}
 	});
 
+	it("does not reload for review artifacts", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		try {
+			// Let the initial watcher registration settle before listening.
+			await new Promise((resolve) => setTimeout(resolve, 400));
+			const abort = new AbortController();
+			const seen: string[] = [];
+			const waitForReload = getSse(
+				server.port,
+				(chunk) => seen.push(chunk),
+				abort,
+			);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const upload = await fetch(
+				`http://127.0.0.1:${server.port}/api/review/screenshots`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "image/png" },
+					body: Buffer.from(
+						"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+						"base64",
+					),
+				},
+			);
+			expect(upload.status).toBe(200);
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			abort.abort();
+			await waitForReload;
+			expect(seen.join("")).not.toContain("event: reload");
+		} finally {
+			await server.close();
+		}
+	});
+
 	it("does not reload for unrelated files in single-file mode", async () => {
 		await fs.mkdir(root, { recursive: true });
 		const file = path.join(root, "README.md");
@@ -160,6 +196,77 @@ describe("review mode", () => {
 			expect(state.status).toBe(200);
 			expect(JSON.parse(state.body).comments).toEqual([]);
 			expect((await get(server.port, "/")).body).toContain('data-review="on"');
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("stores the full selected quote and an uploaded screenshot", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nSome text");
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const quote = "This is the complete selected passage. ".repeat(8).trim();
+		try {
+			const upload = await fetch(
+				`http://127.0.0.1:${server.port}/api/review/screenshots`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "image/png" },
+					body: Buffer.from(
+						"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+						"base64",
+					),
+				},
+			);
+			expect(upload.status).toBe(200);
+			const { screenshot } = await upload.json();
+			const response = await fetch(
+				`http://127.0.0.1:${server.port}/api/review`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						routePath: "README",
+						line: 3,
+						lineEnd: 3,
+						quote,
+						text: "Rewrite this passage.",
+						screenshot,
+					}),
+				},
+			);
+			expect(response.status).toBe(200);
+			const store = await response.json();
+			expect(store.comments[0].quote).toBe(quote);
+			expect(store.markdown).toContain(`> ${quote}`);
+			expect(store.markdown).toContain(`.ariel/${screenshot}`);
+			expect(store.markdown).not.toContain("…");
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("rejects arbitrary screenshot paths and empty selections", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nSome text");
+		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const post = (body: object) =>
+			fetch(`http://127.0.0.1:${server.port}/api/review`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					routePath: "README",
+					line: 3,
+					lineEnd: 3,
+					quote: "Some text",
+					text: "Change this",
+					...body,
+				}),
+			});
+		try {
+			expect((await post({ screenshot: "shots/../../README.md" })).status).toBe(400);
+			expect((await post({ quote: "" })).status).toBe(400);
+			expect(JSON.parse((await get(server.port, "/api/review")).body).comments).toEqual([]);
 		} finally {
 			await server.close();
 		}

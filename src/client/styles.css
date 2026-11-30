@@ -822,174 +822,35 @@
 }
 
 @layer components {
-  .review-toggle {
-    @apply inline-flex shrink-0 items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition;
-    border-color: var(--app-border);
-    color: var(--app-muted);
-    background-color: transparent;
-  }
-
-  .review-toggle:hover {
-    color: var(--app-fg);
-    background-color: var(--app-code-bg);
-  }
-
-  .review-pill {
-    @apply inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold;
-    background-color: #38bdf8;
-    color: #082f49;
-  }
-
-  /* Hover affordance: the "+" sits outside the text column, so it never
-     covers prose and does not shift layout. */
-  .review-block {
-    position: relative;
-  }
-
-  .review-block-add {
-    @apply absolute flex h-5 w-5 items-center justify-center rounded text-xs opacity-0 transition;
-    left: -1.75rem;
-    top: 0.25rem;
-    color: var(--app-muted);
-    background-color: var(--app-code-bg);
-    border: 1px solid var(--app-border);
-  }
-
-  .review-block:hover > .review-block-add,
-  .review-block-add:focus-visible {
-    @apply opacity-100;
-  }
-
-  .review-block-add:hover {
-    color: #0284c7;
-    border-color: #38bdf8;
-  }
-
-  .review-block-commented {
-    border-left: 2px solid #38bdf8;
-    padding-left: 0.75rem;
-    margin-left: -0.9rem;
-  }
-
-  .review-block-flash {
-    background-color: color-mix(in srgb, #38bdf8 18%, transparent);
-  }
-
-  .review-panel {
-    @apply fixed top-0 right-0 z-40 flex h-screen w-[22rem] flex-col border-l shadow-2xl;
+  .review-export {
+    @apply fixed right-4 bottom-4 z-30 rounded-md border px-3 py-1.5 text-xs font-medium shadow-sm;
     border-color: var(--app-border);
     background-color: var(--app-bg);
+    color: var(--app-muted);
   }
 
-  .review-panel-header {
-    @apply flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold;
-    border-color: var(--app-border);
+  .review-export:hover {
     color: var(--app-fg);
   }
 
-  .review-count {
-    @apply rounded-full px-2 py-0.5 text-[11px] font-semibold;
-    background-color: var(--app-code-bg);
-    color: var(--app-muted);
-  }
-
-  .review-close,
-  .comment-close {
-    @apply ml-auto flex h-6 w-6 items-center justify-center rounded text-lg leading-none transition;
-    color: var(--app-muted);
-  }
-
-  .review-close:hover,
-  .comment-close:hover {
-    color: var(--app-fg);
-    background-color: var(--app-code-bg);
-  }
-
-  .review-list {
-    @apply flex-1 space-y-3 overflow-y-auto px-4 py-3;
-  }
-
-  .review-empty {
-    @apply text-xs leading-5;
-    color: var(--app-muted);
-  }
-
-  .review-empty code {
-    @apply rounded px-1;
-    background-color: var(--app-code-bg);
-  }
-
-  .review-item {
-    @apply rounded-lg border p-3 text-xs;
+  .selection-toolbar {
+    @apply fixed z-50 rounded-md border px-3 py-1.5 text-xs font-medium shadow-lg;
     border-color: var(--app-border);
-  }
-
-  .review-item-here {
-    border-color: #38bdf8;
-  }
-
-  .review-item-head {
-    @apply flex items-start gap-2;
-  }
-
-  .review-item-anchor {
-    @apply text-left font-mono text-[11px] transition;
-    color: #0284c7;
-  }
-
-  .review-item-anchor:hover {
-    text-decoration: underline;
-  }
-
-  .review-item-remove {
-    @apply ml-auto flex h-5 w-5 items-center justify-center rounded text-sm leading-none transition;
-    color: var(--app-muted);
-  }
-
-  .review-item-remove:hover {
-    color: #ef4444;
-    background-color: var(--app-code-bg);
-  }
-
-  .review-item-text {
-    @apply mt-2 leading-5 whitespace-pre-wrap;
+    background-color: var(--app-bg);
     color: var(--app-fg);
   }
 
-  .review-item-shot {
-    @apply mt-2 w-full rounded border;
-    border-color: var(--app-border);
-  }
-
-  .review-panel-footer {
-    @apply flex items-center gap-3 border-t px-4 py-3;
-    border-color: var(--app-border);
-  }
-
-  .review-copy {
-    @apply rounded-md px-3 py-1.5 text-xs font-medium transition;
-    background-color: #0284c7;
-    color: #fff;
-  }
-
-  .review-copy:hover {
-    background-color: #0369a1;
-  }
-
-  .review-hint {
-    @apply text-[11px];
-    color: var(--app-muted);
+  .selection-toolbar[hidden] {
+    display: none;
   }
 
   .comment-dialog {
-    @apply w-[min(38rem,92vw)] rounded-xl border p-0 shadow-2xl;
+    @apply fixed z-50 m-0 w-[24rem] max-w-[92vw] rounded-xl border p-0 shadow-2xl;
+    max-height: calc(100vh - 1rem);
+    overflow-y: auto;
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-fg);
-  }
-
-  .comment-dialog::backdrop {
-    background-color: rgb(2 6 23 / 0.45);
   }
 
   .comment-form {
@@ -1027,8 +888,13 @@
     border-color: var(--app-border);
   }
 
+  .comment-shot[hidden],
+  .comment-error[hidden] {
+    display: none;
+  }
+
   .comment-shot img {
-    @apply max-h-40 rounded border;
+    @apply max-h-40 max-w-full rounded border;
     border-color: var(--app-border);
   }
 
@@ -1041,9 +907,8 @@
     color: #ef4444;
   }
 
-  .comment-capture {
-    @apply flex items-center gap-2 text-xs;
-    color: var(--app-muted);
+  .comment-error {
+    @apply m-0 text-xs text-red-600;
   }
 
   .comment-form-footer {

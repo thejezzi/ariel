@@ -31,12 +31,23 @@ export interface StartServerOptions {
 // Try to set up a single recursive watcher. Returns the watcher on success,
 // or null when the platform/Node version does not support recursive watching
 // (in which case callers fall back to one watcher per directory).
+function isIgnoredWatchPath(rootDir: string, filename: unknown): boolean {
+	if (!filename) return false;
+	const relative = path.relative(
+		rootDir,
+		path.resolve(rootDir, filename.toString()),
+	);
+	return IGNORED_DIR_NAMES.includes(relative.split(path.sep)[0]);
+}
+
 function tryRecursiveWatcher(
 	rootDir: string,
 	onChange: () => void,
 ): FSWatcher | null {
 	try {
-		const watcher = watch(rootDir, { recursive: true }, () => onChange());
+		const watcher = watch(rootDir, { recursive: true }, (_event, filename) => {
+			if (!isIgnoredWatchPath(rootDir, filename)) onChange();
+		});
 		watcher.on("error", () => {});
 		return watcher;
 	} catch {
@@ -66,7 +77,6 @@ export async function startServer(options: StartServerOptions) {
 	const RELOAD_DEBOUNCE_MS = 150;
 	const HEARTBEAT_INTERVAL_MS = 30_000;
 	const reviewDir = reviewDirFor(options.docsDir);
-	let runningPort = options.port;
 
 	function invalidateCache() {
 		cachedSite = null;
@@ -149,7 +159,10 @@ export async function startServer(options: StartServerOptions) {
 
 		for (const dir of dirs) {
 			try {
-				const watcher = watch(dir, () => {
+				const watcher = watch(dir, (_event, filename) => {
+					if (isIgnoredWatchPath(rootDir, path.join(dir, filename?.toString() ?? ""))) {
+						return;
+					}
 					invalidateCache();
 					broadcastReload();
 					setupWatchers(rootDir).catch(() => {});
@@ -276,78 +289,6 @@ export async function startServer(options: StartServerOptions) {
 	if (options.review) {
 		app.use("/api/review", express.json());
 
-		// Screenshots are taken in a headless browser against the running server so
-		// they match what the reader saw, including Mermaid diagrams. Playwright is
-		// optional: without it a comment simply gets no screenshot.
-		async function captureScreenshot(
-			routePath: string,
-			line: number,
-			lineEnd: number,
-		): Promise<string | undefined> {
-			let browser: import("playwright-core").Browser | undefined;
-			try {
-				const { chromium } = await import("playwright-core");
-				browser = await chromium.launch({ channel: "chrome" });
-				const page = await browser.newPage({
-					viewport: { width: 1280, height: 900 },
-					deviceScaleFactor: 2,
-				});
-				await page.goto(`http://127.0.0.1:${runningPort}/${routePath}`, {
-					waitUntil: "load",
-				});
-				await page.waitForSelector("#page-content [data-md-line]", {
-					timeout: 10_000,
-				});
-				await page
-					.waitForFunction(
-						() => !document.querySelector(".mermaid:not(svg)"),
-						null,
-						{ timeout: 5_000 },
-					)
-					.catch(() => {});
-
-				const marked = await page.evaluate(
-					({ start }) => {
-						const blocks = [
-							...document.querySelectorAll<HTMLElement>(
-								"#page-content [data-md-line]",
-							),
-						];
-						if (!blocks.length) return false;
-						const startLine = (el: HTMLElement) =>
-							Number(el.dataset.mdLine || "0");
-						const target =
-							[...blocks].reverse().find((el) => startLine(el) <= start) ??
-							blocks[0];
-						document
-							.querySelectorAll("[data-capture-target]")
-							.forEach((el) => el.removeAttribute("data-capture-target"));
-						target.setAttribute("data-capture-target", "");
-						target.scrollIntoView({ block: "center" });
-						return true;
-					},
-					{ start: line },
-				);
-				if (!marked) return undefined;
-
-				const buffer = await page
-					.locator("#page-content [data-capture-target]")
-					.screenshot({ type: "png" });
-				const shotsDir = shotsDirFor(reviewDir);
-				await fs.mkdir(shotsDir, { recursive: true });
-				const fileName = `${crypto.randomUUID()}.png`;
-				await fs.writeFile(path.join(shotsDir, fileName), buffer);
-				return `shots/${fileName}`;
-			} catch (error) {
-				console.warn(
-					`screenshot failed: ${error instanceof Error ? error.message : error}`,
-				);
-				return undefined;
-			} finally {
-				await browser?.close().catch(() => {});
-			}
-		}
-
 		app.get("/api/review", async (_req, res, next) => {
 			try {
 				const store = await loadReview(reviewDir, options.docsDir);
@@ -371,8 +312,37 @@ export async function startServer(options: StartServerOptions) {
 					return;
 				}
 
-				const anchorLine = Number(line) || 1;
-				const anchorEnd = Number(lineEnd) || anchorLine;
+				const anchorLine = Number(line);
+				const anchorEnd = Number(lineEnd);
+				if (
+					!Number.isInteger(anchorLine) ||
+					!Number.isInteger(anchorEnd) ||
+					anchorLine < 1 ||
+					anchorEnd < anchorLine ||
+					!String(quote ?? "").trim()
+				) {
+					res.status(400).json({ error: "A text selection is required" });
+					return;
+				}
+
+				let storedScreenshot: string | undefined;
+				if (screenshot !== undefined) {
+					if (
+						typeof screenshot !== "string" ||
+						!/^shots\/[0-9a-f-]{36}\.png$/.test(screenshot)
+					) {
+						res.status(400).json({ error: "Invalid screenshot" });
+						return;
+					}
+					try {
+						await fs.access(path.join(reviewDir, screenshot));
+						storedScreenshot = screenshot;
+					} catch {
+						res.status(400).json({ error: "Screenshot not found" });
+						return;
+					}
+				}
+
 				const store = await loadReview(reviewDir, options.docsDir);
 				store.comments.push({
 					id: crypto.randomUUID(),
@@ -381,18 +351,9 @@ export async function startServer(options: StartServerOptions) {
 					filePath: toPosixRelative(options.docsDir, payload.node.filePath!),
 					line: anchorLine,
 					lineEnd: anchorEnd,
-					quote: String(quote ?? ""),
-					text: String(text),
-					screenshot:
-						typeof screenshot === "string"
-							? screenshot
-							: screenshot
-								? await captureScreenshot(
-										payload.node.routePath,
-										anchorLine,
-										anchorEnd,
-									)
-								: undefined,
+					quote: String(quote),
+					text: String(text).trim(),
+					screenshot: storedScreenshot,
 					createdAt: new Date().toISOString(),
 				});
 				const saved = await saveReview(reviewDir, store);
@@ -447,7 +408,11 @@ export async function startServer(options: StartServerOptions) {
 			express.raw({ type: "image/png", limit: "20mb" }),
 			async (req, res, next) => {
 				try {
-					if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+					if (
+						!Buffer.isBuffer(req.body) ||
+						req.body.length < 8 ||
+						!req.body.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
+					) {
 						res.status(400).json({ error: "Expected a PNG body" });
 						return;
 					}
@@ -523,7 +488,6 @@ export async function startServer(options: StartServerOptions) {
 	const address = server.address();
 	const port =
 		typeof address === "object" && address ? address.port : options.port;
-	runningPort = port;
 
 	return {
 		app,

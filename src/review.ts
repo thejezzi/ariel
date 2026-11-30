@@ -57,8 +57,11 @@ export async function loadReview(
 		) as ReviewStore;
 		if (!Array.isArray(parsed.comments)) throw new Error("invalid review store");
 		return { version: 1, docsDir, comments: parsed.comments };
-	} catch {
-		return { version: 1, docsDir, comments: [] };
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			return { version: 1, docsDir, comments: [] };
+		}
+		throw error;
 	}
 }
 
@@ -70,10 +73,6 @@ export function nextCommentNumber(store: ReviewStore): number {
 
 function collapse(text: string): string {
 	return text.replace(/\s+/g, " ").trim();
-}
-
-function truncate(text: string, max: number): string {
-	return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 // The markdown is pasted into an agent, so paths are project-relative and the
@@ -102,9 +101,10 @@ export function renderReviewMarkdown(
 			comment.lineEnd > comment.line
 				? `${comment.filePath}:${comment.line}-${comment.lineEnd}`
 				: `${comment.filePath}:${comment.line}`;
+		lines.push(`${comment.number}. \`${anchor}\``, "");
+
 		const quote = collapse(comment.quote);
-		const quoteSuffix = quote ? ` — "${truncate(quote, 120)}"` : "";
-		lines.push(`${comment.number}. \`${anchor}\`${quoteSuffix}`, "");
+		if (quote) lines.push(`   > ${quote}`, "");
 
 		if (comment.screenshot) {
 			const shot = `${path.basename(reviewDir)}/${comment.screenshot}`;

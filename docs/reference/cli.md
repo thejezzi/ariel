@@ -12,21 +12,20 @@ docs-renderer [path]
 |---|---|
 | `--port <n>` | preferred server port |
 | `--no-open` | don't auto-open browser |
-| `--review` | enable review mode: comment on blocks, screenshots, copy as markdown (see below) |
+| `--review` | enable review mode: comment on selected text, screenshots, copy as markdown |
 
 ## Review mode
 
-`--review` turns the reader into a documentation review tool. Hover any block and
-press `+` to leave a comment; the comment is anchored to the block's line numbers
-in the source file.
+`--review` turns the reader into a documentation review tool. Select text in the
+document and click **Comment** above the selection. The inline editor keeps the
+selected text visible and stores the source file's line range with your comment.
 
 - Comments are stored in `.ariel/review.json` next to the docs folder, and are
   written as agent-ready markdown to `.ariel/review.md`.
-- Each comment gets a PNG of the commented block, captured in a headless Chrome
-  (needs `playwright-core` + a local Chrome). `Cmd/Ctrl+V` inside the comment box
-  uploads a pasted screenshot instead.
-- **Copy review** copies the markdown to the clipboard, numbered and ready to
-  paste into a coding agent.
+- `Cmd/Ctrl+V` inside the comment editor attaches a PNG screenshot from the
+  clipboard. Screenshots are saved in `.ariel/shots/` and linked in the export.
+- **Copy review** copies the numbered comments and full selected quotes to the
+  clipboard, ready to paste into a coding agent.
 
 ```bash
 docs-renderer ./docs --review

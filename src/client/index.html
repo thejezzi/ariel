@@ -57,10 +57,6 @@
           <div class="app-main-inner">
             <div class="page-toolbar">
               <nav id="breadcrumbs" class="breadcrumbs"></nav>
-              <button id="review-toggle" class="review-toggle" type="button">
-                Review
-                <span id="review-toggle-count" class="review-pill" hidden>0</span>
-              </button>
             </div>
             <article id="page-content" class="doc-prose"></article>
           </div>
@@ -88,64 +84,31 @@
       Processing links and page metadata…
     </div>
 
-    <aside id="review-panel" class="review-panel" hidden aria-label="Review">
-      <div class="review-panel-header">
-        <span class="review-panel-title">Review</span>
-        <span id="review-count" class="review-count">0</span>
-        <button
-          id="review-close"
-          class="review-close"
-          type="button"
-          aria-label="Close review panel"
-        >
-          ×
-        </button>
-      </div>
-      <div id="review-list" class="review-list"></div>
-      <div class="review-panel-footer">
-        <button id="review-copy" class="review-copy" type="button">
-          Copy review
-        </button>
-        <span id="review-hint" class="review-hint"></span>
-      </div>
-    </aside>
+    <button id="selection-toolbar" class="selection-toolbar" type="button" hidden>
+      Comment
+    </button>
 
-    <dialog id="comment-dialog" class="comment-dialog">
+    <dialog id="comment-dialog" class="comment-dialog" aria-label="Comment on selection">
       <form method="dialog" class="comment-form">
         <div class="comment-form-header">
-          <span id="comment-anchor" class="comment-anchor"></span>
-          <button
-            type="button"
-            id="comment-cancel"
-            class="comment-close"
-            aria-label="Cancel"
-          >
-            ×
-          </button>
+          <span class="comment-anchor">Your comment</span>
+          <button type="button" id="comment-cancel" class="comment-close" aria-label="Cancel">×</button>
         </div>
         <blockquote id="comment-quote" class="comment-quote"></blockquote>
-        <textarea
-          id="comment-text"
-          class="comment-text"
-          rows="4"
-          placeholder="What should change? Cmd+V pastes a screenshot."
-        ></textarea>
+        <textarea id="comment-text" class="comment-text" rows="4" placeholder="What should change?" aria-label="Comment"></textarea>
         <div id="comment-shot" class="comment-shot" hidden>
           <img id="comment-shot-img" alt="Attached screenshot" />
-          <button type="button" id="comment-shot-remove" class="comment-shot-remove">
-            Remove screenshot
-          </button>
+          <button type="button" id="comment-shot-remove" class="comment-shot-remove">Remove</button>
         </div>
-        <label class="comment-capture">
-          <input id="comment-capture-toggle" type="checkbox" checked />
-          <span>Attach screenshot of this block</span>
-        </label>
+        <p id="comment-error" class="comment-error" hidden>Could not save. Try again.</p>
         <div class="comment-form-footer">
-          <span class="comment-shortcut">⌘↵ to save</span>
+          <span class="comment-shortcut">⌘V pastes a screenshot · ⌘↵ saves</span>
           <button type="submit" id="comment-save" class="comment-save">Save</button>
         </div>
       </form>
     </dialog>
+
+    <button id="review-export" class="review-export" type="button">Copy review</button>
 
     <div id="search-overlay" class="search-overlay" hidden>
       <div class="search-modal">
