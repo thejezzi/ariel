@@ -6,6 +6,7 @@ Local documentation renderer for a simple `docs/` folder.
 
 - Markdown and MDX support
 - Mermaid diagrams
+- Expandable tables and diagrams for wide content
 - Syntax highlighting
 - Sidebar tree from directory structure
 - `.order` files for explicit ordering

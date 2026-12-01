@@ -920,16 +920,28 @@ function enhanceMermaidBlocks() {
 		const actions = document.createElement("div");
 		actions.className = "mermaid-inline-actions";
 
+		const widenButton = document.createElement("button");
+		widenButton.type = "button";
+		widenButton.className = "mermaid-expand-button";
+		widenButton.textContent = "Expand";
+		widenButton.setAttribute("aria-expanded", "false");
+		widenButton.addEventListener("click", () => {
+			const expanded = wrap.classList.toggle("mermaid-inline-wrap-expanded");
+			widenButton.textContent = expanded ? "Collapse" : "Expand";
+			widenButton.setAttribute("aria-expanded", String(expanded));
+		});
+
 		const button = document.createElement("button");
 		button.type = "button";
 		button.className = "mermaid-expand-button";
-		button.textContent = "Expand";
+		button.textContent = "Fullscreen";
 		button.addEventListener("click", () => {
 			openMermaidDialog(block).catch(console.error);
 		});
 
 		block.parentNode.insertBefore(wrap, block);
 		wrap.appendChild(actions);
+		actions.appendChild(widenButton);
 		actions.appendChild(button);
 		wrap.appendChild(block);
 	});
@@ -1023,6 +1035,31 @@ function enhanceCodeBlocks() {
 		});
 }
 
+function enhanceTableExpandToggles() {
+	// Only top-level tables break out; nested ones stay inside their block.
+	document.querySelectorAll("#page-content > .table-scroll").forEach((wrap) => {
+		if (wrap.previousElementSibling?.classList.contains("table-expand-actions")) return;
+
+		const actions = document.createElement("div");
+		actions.className = "table-expand-actions";
+
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "table-expand-button";
+		button.textContent = "Expand";
+		button.setAttribute("aria-expanded", "false");
+		button.addEventListener("click", () => {
+			const expanded = wrap.classList.toggle("table-scroll-expanded");
+			actions.classList.toggle("table-expand-actions-expanded", expanded);
+			button.textContent = expanded ? "Collapse" : "Expand";
+			button.setAttribute("aria-expanded", String(expanded));
+		});
+
+		actions.appendChild(button);
+		wrap.before(actions);
+	});
+}
+
 function enhanceContent() {
 	document.querySelectorAll("#page-content table").forEach((table) => {
 		if (table.parentElement?.classList.contains("table-scroll")) return;
@@ -1032,6 +1069,7 @@ function enhanceContent() {
 		wrapper.appendChild(table);
 	});
 
+	enhanceTableExpandToggles();
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
 	enhanceReviewElements();
