@@ -12,6 +12,7 @@ Local documentation renderer for a simple `docs/` folder.
 - `.order` files for explicit ordering
 - Start page resolved from the highest-level `README.md`
 - Local full-text search with keyboard shortcuts and in-page match navigation
+- Static HTML export for offline reading (`docs-renderer render`)
 - Live reload with Auto / On click / Off modes, keeping your scroll position across reloads
 - GitHub-style admonitions such as `> [!NOTE]`
 - Broken internal link warnings with inline indicators
@@ -76,6 +77,29 @@ node dist/cli.js docs/guides/install.md --port 4567
 ```
 
 If the requested port is already occupied, the CLI automatically falls back to a free port and tells you which one it chose.
+
+## Static export
+
+Write the whole site to a single HTML file you can keep and open offline:
+
+```bash
+node dist/cli.js render my-docs.html
+node dist/cli.js render my-docs.html my/project/with/docs
+node dist/cli.js render my-docs.html docs/guides/install.md   # single file
+```
+
+The file is self-contained: CSS, the app, every page, the search index and
+local images are inlined, so there is no `assets/` folder and nothing to
+download. Navigation uses `#/route` links, and the Mermaid build is inlined on
+first export (cached under `~/.cache/docs-renderer`) so diagrams also work
+without a network. Opening the file directly works; review mode, live reload
+and the "Processing links…" step are not part of an export.
+
+With `npx` from GitHub:
+
+```bash
+npx --yes github:thejezzi/ariel render docs.html my/project
+```
 
 With `npx` from a local repo path later:
 

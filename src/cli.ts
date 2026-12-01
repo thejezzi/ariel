@@ -6,6 +6,7 @@ import { getInvocationDir } from './invocation-dir.js';
 import { findAvailablePort } from './port.js';
 import { resolveDocsTarget } from './resolve-docs-dir.js';
 import { startServer } from './server.js';
+import { exportStatic } from './export-static.js';
 
 interface RunOptions {
   port: string;
@@ -33,6 +34,19 @@ async function runApp(targetPath: string, options: RunOptions) {
   if (options.open) await open(url);
 }
 
+async function runExport(outputPath: string, targetPath: string) {
+  const invocationDir = getInvocationDir();
+  const target = await resolveDocsTarget(path.resolve(invocationDir, targetPath));
+  const result = await exportStatic({
+    docsDir: target.docsDir,
+    singleFile: target.singleFile,
+    outputFile: path.resolve(invocationDir, outputPath),
+  });
+  console.log(
+    `Wrote ${result.outputFile} (${result.pages} pages, ${result.assets} inlined assets)`,
+  );
+}
+
 const program = new Command();
 
 program
@@ -45,6 +59,15 @@ program
   .option('--review', 'enable review mode: comment on blocks, screenshots, copy as markdown', false)
   .action(async (targetPath, options) => {
     await runApp(targetPath, options as RunOptions);
+  });
+
+program
+  .command('render')
+  .description('Write the whole docs site to one self-contained HTML file for offline reading')
+  .argument('<output>', 'path of the .html file to write')
+  .argument('[path]', 'docs directory, project folder containing ./docs, or a single .md/.mdx file', '.')
+  .action(async (outputPath: string, targetPath: string) => {
+    await runExport(outputPath, targetPath);
   });
 
 program.parseAsync(process.argv).catch((error) => {

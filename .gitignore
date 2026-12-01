@@ -6,3 +6,4 @@ node_modules
 /.a5c
 .DS_Store
 /.ariel
+/.tmp-test-static-export

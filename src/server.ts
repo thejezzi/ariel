@@ -3,10 +3,10 @@ import { unwatchFile, watch, watchFile, type FSWatcher } from "node:fs";
 import crypto from "node:crypto";
 import express from "express";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { buildSiteData, findPageNodeByRoute } from "./tree.js";
 import { IGNORED_DIR_NAMES } from "./utils.js";
 import { renderDocument } from "./render.js";
+import { getClientDir } from "./client-assets.js";
 import { buildSearchDocuments } from "./search.js";
 import {
 	loadReview,
@@ -60,13 +60,7 @@ export async function startServer(options: StartServerOptions) {
 	const site = await buildSiteData(options.docsDir, {
 		singleFile: options.singleFile,
 	});
-	const here = path.dirname(fileURLToPath(import.meta.url));
-	// Source runs must use the compiled CSS too, otherwise tests exercise a
-	// different layout from the built CLI.
-	const clientPath = path.join(
-		here,
-		path.basename(here) === "src" ? "../dist/client" : "client",
-	);
+	const clientPath = getClientDir();
 	const clientIndexHtml = await fs.readFile(
 		path.join(clientPath, "index.html"),
 		"utf8",

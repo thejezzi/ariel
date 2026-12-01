@@ -40,6 +40,21 @@ docs-renderer ./docs --review
 Review mode is off by default: without the flag there is no review UI and no
 review endpoints.
 
+## Static export
+
+`render` writes every page into one self-contained HTML file for offline reading:
+
+```bash
+docs-renderer render my-docs.html
+docs-renderer render my-docs.html ./docs
+docs-renderer render my-docs.html guides/install.md
+```
+
+CSS, the app, the search index and local images are inlined, so the result needs
+no `assets/` folder and no network. Routes become `#/route` links, which is why
+`index.html#/guides/install` opens a page directly. Review mode and live reload
+are server features and are not part of an export.
+
 ## Examples
 
 ```bash

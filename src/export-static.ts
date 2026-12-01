@@ -1,0 +1,205 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { getClientDir } from "./client-assets.js";
+import { annotateBrokenLinks } from "./links.js";
+import { renderDocument } from "./render.js";
+import { buildSearchDocuments } from "./search.js";
+import { buildSiteData } from "./tree.js";
+import type { DocNode, PageData, SiteData } from "./types.js";
+
+export interface ExportStaticOptions {
+	docsDir: string;
+	outputFile: string;
+	singleFile?: string;
+	// Tests pass a stub so they never hit the network.
+	mermaid?: string;
+}
+
+export interface ExportStaticResult {
+	outputFile: string;
+	pages: number;
+	assets: number;
+}
+
+// Data URLs are the only way to import Mermaid from a page opened via file://,
+// which blocks a relative module import with a CORS error.
+const MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+// Serialised into <script>; "</script" would end the tag early.
+function toInlineJson(value: unknown): string {
+	return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
+function flattenFiles(nodes: DocNode[]): DocNode[] {
+	return nodes.flatMap((node) =>
+		node.kind === "file" ? [node] : flattenFiles(node.children ?? []),
+	);
+}
+
+// Images and other local assets become data URLs so the export stays a single
+// file. Remote, absolute and already-inline sources are left alone.
+async function inlineAssets(html: string, docsDir: string): Promise<{ html: string; count: number }> {
+	let count = 0;
+	const pattern = /src="\/docs-assets\/([^"]+)"/g;
+	const replacements = new Map<string, string>();
+
+	for (const [, rawPath] of html.matchAll(pattern)) {
+		if (replacements.has(rawPath)) continue;
+		const [filePart] = rawPath.split("#");
+		const absolute = path.resolve(docsDir, decodeURIComponent(filePart));
+		// Never read outside the docs folder.
+		if (!absolute.startsWith(path.resolve(docsDir) + path.sep)) continue;
+		try {
+			const data = await fs.readFile(absolute);
+			const mime =
+				{
+					".png": "image/png",
+					".jpg": "image/jpeg",
+					".jpeg": "image/jpeg",
+					".gif": "image/gif",
+					".svg": "image/svg+xml",
+					".webp": "image/webp",
+					".avif": "image/avif",
+					".ico": "image/x-icon",
+				}[path.extname(absolute).toLowerCase()] ?? "application/octet-stream";
+			replacements.set(rawPath, `data:${mime};base64,${data.toString("base64")}`);
+			count += 1;
+		} catch {
+			// A missing asset should not fail the export; keep the path.
+		}
+	}
+
+	const rewritten = html.replace(pattern, (match, rawPath: string) => {
+		const dataUrl = replacements.get(rawPath);
+		return dataUrl ? `src="${dataUrl}"` : match;
+	});
+	return { html: rewritten, count };
+}
+
+function escapeInlineScript(source: string): string {
+	// Classic inline scripts end at the first "</script", and the HTML parser
+	// also treats "<!--" specially.
+	return source.replace(/<\/script/gi, "<\\/script").replace(/<!--/g, "<\\!--");
+}
+
+export async function exportStatic(
+	options: ExportStaticOptions,
+): Promise<ExportStaticResult> {
+	const site = await buildSiteData(options.docsDir, {
+		singleFile: options.singleFile,
+	});
+	const files = flattenFiles(site.tree);
+	const pages: PageData[] = await Promise.all(
+		files.map((node) => renderDocument(node.filePath!, node.routePath, options.docsDir)),
+	);
+
+	let assetCount = 0;
+	const inlinedPages: PageData[] = [];
+	for (const page of pages) {
+		const { html, count } = await inlineAssets(page.html, options.docsDir);
+		assetCount += count;
+		inlinedPages.push({ ...page, html });
+	}
+
+	const annotated = inlinedPages.map((page) => annotateBrokenLinks(page, inlinedPages));
+	// Source paths point at the authoring machine; they carry no meaning offline.
+	const exportPages = annotated.map(({ sourcePath: _sourcePath, routePath, title, html, tableOfContents }) => ({
+		routePath,
+		title,
+		html,
+		tableOfContents,
+	}));
+	const exportSite: SiteData = {
+		docsDir: "",
+		startPage: site.startPage,
+		tree: stripFilePaths(site.tree),
+	};
+
+	const clientPath = getClientDir();
+	const [indexHtml, css, appJs] = await Promise.all([
+		fs.readFile(path.join(clientPath, "index.html"), "utf8"),
+		fs.readFile(path.join(clientPath, "styles.css"), "utf8"),
+		fs.readFile(path.join(clientPath, "app.js"), "utf8"),
+	]);
+
+	const mermaid = options.mermaid ?? (await loadMermaid());
+
+	const html = injectExport(indexHtml, {
+		css,
+		appJs,
+		mermaid,
+		data: toInlineJson({
+			site: exportSite,
+			startPage: site.startPage,
+			pages: exportPages,
+			search: buildSearchDocuments(exportSite, exportPages),
+		}),
+	});
+
+	await fs.mkdir(path.dirname(path.resolve(options.outputFile)), { recursive: true });
+	await fs.writeFile(path.resolve(options.outputFile), html, "utf8");
+	return { outputFile: path.resolve(options.outputFile), pages: exportPages.length, assets: assetCount };
+}
+
+function stripFilePaths(nodes: DocNode[]): DocNode[] {
+	return nodes.map(({ filePath: _filePath, ...node }) => ({
+		...node,
+		children: node.children ? stripFilePaths(node.children) : undefined,
+	}));
+}
+
+// Offline is the point: read the pinned Mermaid build from a cache if present,
+// download it once otherwise, and skip diagrams if the machine has no network.
+async function loadMermaid(): Promise<string> {
+	const cacheDir = path.join(
+		process.env.XDG_CACHE_HOME || path.join(process.env.HOME || ".", ".cache"),
+		"docs-renderer",
+	);
+	const cacheFile = path.join(cacheDir, path.basename(MERMAID_URL));
+	try {
+		return await fs.readFile(cacheFile, "utf8");
+	} catch {
+		// not cached yet
+	}
+
+	try {
+		const response = await fetch(MERMAID_URL.replace(/\.esm\.min\.mjs$/, ".min.js"));
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		const source = await response.text();
+		await fs.mkdir(cacheDir, { recursive: true }).catch(() => {});
+		await fs.writeFile(cacheFile, source, "utf8").catch(() => {});
+		return source;
+	} catch (error) {
+		console.warn(
+			`Mermaid could not be downloaded (${error instanceof Error ? error.message : String(error)}); diagrams will show their source.`,
+		);
+		return "";
+	}
+}
+
+function injectExport(
+	indexHtml: string,
+	parts: { css: string; appJs: string; mermaid: string; data: string },
+): string {
+	// Replacement functions, not strings: CSS and JS contain "$" patterns that
+	// String.replace would otherwise expand.
+	return indexHtml
+		.replace(
+			'<link rel="stylesheet" href="/assets/styles.css" />',
+			() => `<style>\n${parts.css}\n</style>`,
+		)
+		.replace(
+			'<script type="module" src="/assets/app.js"></script>',
+			() =>
+				[
+					`<script>window.__DOCS_DATA__ = ${parts.data};</script>`,
+					parts.mermaid ? `<script>${escapeInlineScript(parts.mermaid)}</script>` : "",
+					// The app runs as a classic script: module scripts are blocked
+					// on file://, where this export is opened.
+					`<script>${escapeInlineScript(parts.appJs)}</script>`,
+				]
+					.filter(Boolean)
+					.join("\n"),
+		)
+		.replace("<title>Docs Renderer</title>", () => "<title>Docs</title>");
+}

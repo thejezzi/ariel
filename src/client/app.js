@@ -6,6 +6,9 @@ const state = {
 	activeSearchQuery: "",
 	searchMatchIndex: 0,
 };
+// A static export embeds every page in the HTML and has no server to ask, so
+// routes live in the hash and page data comes from this object.
+const staticData = window.__DOCS_DATA__ || null;
 const THEME_STORAGE_KEY = "docs-renderer-theme";
 const RELOAD_MODE_STORAGE_KEY = "docs-renderer-reload-mode";
 const RELOAD_MODES = ["auto", "manual", "off"];
@@ -94,6 +97,59 @@ function escapeHtml(text) {
 
 function escapeRegExp(text) {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Static exports open from disk, where path routes do not exist: the route
+// moves into the fragment so navigation never leaves the single HTML file.
+function routeHref(routePath, hash = "") {
+	const suffix = hash ? `#${hash}` : "";
+	return staticData ? `#/${routePath}${suffix}` : `/${routePath}${suffix}`;
+}
+
+function routeFromLocation() {
+	return `${location.pathname.replace(/^\//, "").replace(/\/+$/, "")}${location.hash}`;
+}
+
+// Returns null for in-page anchors such as "#setup", which are not routes.
+function staticRouteFromLocation() {
+	return location.hash.startsWith("#/") ? location.hash.slice(2) : null;
+}
+
+function firstFileUnder(nodes) {
+	for (const node of nodes) {
+		if (node.kind === "file") return node;
+		const nested = firstFileUnder(node.children || []);
+		if (nested) return nested;
+	}
+	return null;
+}
+
+// Mirrors the server: a directory route resolves to its first page.
+function getStaticPage(routePath) {
+	const requested = routePath || staticData.startPage;
+	const findIn = (nodes) => {
+		for (const node of nodes) {
+			if (node.kind === "file" && node.routePath === requested) return node;
+			if (node.kind === "directory") {
+				if (node.routePath === requested) return firstFileUnder(node.children || []);
+				const nested = findIn(node.children || []);
+				if (nested) return nested;
+			}
+		}
+		return null;
+	};
+	const node = findIn(staticData.site.tree);
+	const page = node && staticData.pages.find((item) => item.routePath === node.routePath);
+	if (!page) throw new Error(`Page not found in static export: ${requested}`);
+	return { site: staticData.site, resolvedRoutePath: page.routePath, page };
+}
+
+// Content links keep the server's "/route" form; offline they must stay in
+// the one file, so they become "#/route" fragment links.
+function prepareStaticContent() {
+	document.querySelectorAll('#page-content a[href^="/"]').forEach((anchor) => {
+		anchor.setAttribute("href", `#${anchor.getAttribute("href")}`);
+	});
 }
 
 function highlightText(text, query) {
@@ -430,6 +486,11 @@ function initSearch() {
 		passive: true,
 	});
 
+	if (staticData) {
+		state.searchDocs = staticData.search;
+		return;
+	}
+
 	fetch("/api/search-index")
 		.then((response) => response.json())
 		.then((docs) => {
@@ -496,7 +557,7 @@ function createTree(nodes, activePath, depth = 0) {
 			a.className = isActive
 				? "sidebar-link sidebar-link-active"
 				: "sidebar-link";
-			a.href = "/" + node.routePath;
+			a.href = routeHref(node.routePath);
 			a.textContent = node.title;
 			a.addEventListener("click", (event) => {
 				event.preventDefault();
@@ -559,7 +620,7 @@ function renderPageNav(routePath) {
 		if (!node) continue;
 		const a = document.createElement("a");
 		a.className = `page-nav-link ${className}`;
-		a.href = `/${node.routePath}`;
+		a.href = routeHref(node.routePath);
 		a.innerHTML = '<span class="page-nav-label"></span><span class="page-nav-title"></span>';
 		a.firstChild.textContent = label;
 		a.lastChild.textContent = node.title;
@@ -614,7 +675,7 @@ function renderToc(entries) {
 			event.preventDefault();
 			const hash = `#${entry.id}`;
 			const routePath = state.page?.routePath || "";
-			history.replaceState(history.state, "", `/${routePath}${hash}`);
+			history.replaceState(history.state, "", routeHref(routePath, entry.id));
 			scrollToHash(hash);
 		});
 		li.appendChild(a);
@@ -673,9 +734,12 @@ let mermaidModulePromise = null;
 let mermaidRenderCount = 0;
 
 async function getMermaidModule() {
-	mermaidModulePromise ??= import(
-		"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"
-	).then((module) => module.default);
+	// Static exports inline Mermaid as a classic script; server builds import it.
+	mermaidModulePromise ??=
+		window.mermaid ??
+		import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").then(
+			(module) => module.default,
+		);
 	return mermaidModulePromise;
 }
 
@@ -1767,9 +1831,11 @@ async function navigate(routePath, push = true) {
 		updateReviewCount();
 		return;
 	}
-	const response = await fetch("/api/page/" + cleanRoutePath);
-	if (!response.ok) throw new Error("Failed to load page");
-	const data = await response.json();
+	const response = staticData
+		? null
+		: await fetch("/api/page/" + cleanRoutePath);
+	if (response && !response.ok) throw new Error("Failed to load page");
+	const data = response ? await response.json() : getStaticPage(cleanRoutePath);
 	const resolvedRoutePath = data.resolvedRoutePath || cleanRoutePath;
 	state.site = data.site;
 	state.page = data.page;
@@ -1787,14 +1853,20 @@ async function navigate(routePath, push = true) {
 	enhanceContent();
 	syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 
-	const targetUrl = `/${resolvedRoutePath}${hash ? `#${hash}` : ""}`;
+	const targetUrl = routeHref(resolvedRoutePath, hash);
 	if (push) history.pushState({}, "", targetUrl);
 	updateReviewCount();
+	if (staticData) prepareStaticContent();
 	await renderMermaid();
 	if (!scrollToHash(hash ? `#${hash}` : "")) window.scrollTo(0, 0);
 	highlightSearchMatches();
 
 	setPageProcessingToast(true);
+	if (staticData) {
+		setPageProcessingToast(false);
+		return;
+	}
+
 	fetch("/api/page-processed/" + cleanRoutePath)
 		.then((processedResponse) =>
 			processedResponse.ok ? processedResponse.json() : null,
@@ -1827,8 +1899,25 @@ async function navigate(routePath, push = true) {
 }
 
 window.addEventListener("popstate", () => {
-	const route = `${location.pathname.replace(/^\//, "")}${location.hash}`;
+	if (staticData) {
+		const route = staticRouteFromLocation();
+		if (route) navigate(route, false).catch(console.error);
+		return;
+	}
+	const route = routeFromLocation();
 	navigate(route || state.site?.startPage || "", false).catch(console.error);
+});
+
+// Static content links are plain "#/route" anchors, because a path link would
+// leave the single file. Clicking one is a hash change, not a popstate.
+window.addEventListener("hashchange", () => {
+	if (!staticData) return;
+	const route = staticRouteFromLocation();
+	if (route) {
+		navigate(route, false).catch(console.error);
+		return;
+	}
+	if (location.hash) scrollToHash(location.hash);
 });
 
 initTheme();
@@ -1870,6 +1959,11 @@ function takeSavedScrollPosition() {
 }
 
 function initReload() {
+	// A static export has no server to listen to, so the control goes away.
+	if (staticData) {
+		document.getElementById("reload-mode-select")?.closest("label")?.remove();
+		return;
+	}
 	const select = document.getElementById("reload-mode-select");
 	const banner = document.getElementById("reload-banner");
 	if (select) {
@@ -1907,9 +2001,11 @@ function initReload() {
 }
 
 (() => {
-	const route = `${location.pathname.replace(/^\//, "").replace(/\/+$/, "")}${location.hash}`;
+	const route = staticData
+		? staticRouteFromLocation() || staticData.startPage
+		: routeFromLocation();
 	const savedScrollTop = takeSavedScrollPosition();
-	navigate(route || "README", false)
+	navigate(route || state.site?.startPage || "README", false)
 		.then(() => {
 			if (savedScrollTop !== null) window.scrollTo(0, savedScrollTop);
 		})
