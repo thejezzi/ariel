@@ -48,4 +48,32 @@ describe("readable documentation layout", () => {
 			await server.close();
 		}
 	});
+
+	it("opens the mermaid diagram across the whole viewport", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(
+			path.join(root, "README.md"),
+			"# Diagram\n\n```mermaid\nflowchart LR\n  A --> B\n```\n",
+		);
+		const server = await startServer({ docsDir: root, port: 0 });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+			await page.route(
+				"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs",
+				(route) => route.fulfill({
+					contentType: "application/javascript",
+					body: "export default { initialize() {}, async run() {}, async render() { return { svg: '<svg viewBox=\"0 0 400 200\"></svg>' }; } };",
+				}),
+			);
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.getByRole("button", { name: "Fullscreen" }).click();
+			await page.waitForSelector("#mermaid-dialog[open]");
+			const box = await page.locator("#mermaid-dialog").boundingBox();
+			expect(box).toEqual({ x: 0, y: 0, width: 1280, height: 900 });
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
 });

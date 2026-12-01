@@ -791,9 +791,11 @@ function enlargeMermaidClone(sourceBlock, clone) {
 	const sourceMetrics = getMermaidSvgMetrics(sourceBlock);
 	const sourceRenderedWidth = sourceBlock.getBoundingClientRect().width || 0;
 	const naturalWidth = sourceMetrics?.width || sourceRenderedWidth || 800;
+	// Fill the dialog body (minus its p-4 padding) so the diagram uses the space.
+	const available = (clone.parentElement?.clientWidth || 0) - 32;
 
 	clone.dataset.baseWidth = String(naturalWidth);
-	clone.style.width = `${Math.max(320, naturalWidth)}px`;
+	clone.style.width = `${Math.max(320, naturalWidth, available)}px`;
 	setMermaidZoom(clone, 1);
 	setMermaidPan(clone, 0, 0);
 }
