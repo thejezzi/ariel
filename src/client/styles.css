@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 @layer base {
@@ -115,7 +115,14 @@
   }
 
   .search-trigger {
-    @apply mb-4 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-500 transition hover:border-slate-300 hover:text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400 dark:hover:text-slate-200;
+    @apply mb-4 block w-full rounded-lg border px-3 py-2 text-left text-sm transition;
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
+    color: var(--app-muted);
+  }
+
+  .search-trigger:hover {
+    color: var(--app-fg);
   }
 
   .search-overlay {
@@ -123,11 +130,20 @@
   }
 
   .search-modal {
-    @apply w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-800 dark:bg-slate-950;
+    @apply w-full max-w-2xl rounded-2xl border p-3 shadow-2xl;
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
   }
 
   .search-input {
-    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-slate-300 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200;
+    @apply w-full rounded-lg border px-3 py-2 text-sm outline-none transition;
+    border-color: var(--app-border);
+    background-color: var(--app-code-bg);
+    color: var(--app-fg);
+  }
+
+  .search-input:focus {
+    border-color: var(--app-link);
   }
 
   .search-input-modal {
@@ -139,11 +155,12 @@
   }
 
   .search-result {
-    @apply block w-full rounded-lg px-3 py-2 text-left transition hover:bg-slate-50 dark:hover:bg-slate-900;
+    @apply block w-full rounded-lg px-3 py-2 text-left transition;
   }
 
+  .search-result:hover,
   .search-result-active {
-    @apply bg-slate-50 dark:bg-slate-900;
+    background-color: var(--app-surface-hover);
   }
 
   .search-result-title {
@@ -285,7 +302,7 @@
       prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:bg-slate-50 prose-pre:px-4 prose-pre:py-3 prose-pre:text-[14px] prose-pre:leading-6
       prose-th:font-semibold prose-th:text-slate-900
       prose-td:align-top
-      prose-blockquote:rounded-lg prose-blockquote:border-l-0 prose-blockquote:bg-slate-50 prose-blockquote:px-4 prose-blockquote:py-2 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-slate-600
+      prose-blockquote:rounded-lg prose-blockquote:border-l-0 prose-blockquote:px-4 prose-blockquote:py-2 prose-blockquote:font-normal prose-blockquote:not-italic
       dark:prose-invert
       dark:prose-p:text-slate-300
       dark:prose-li:text-slate-300
@@ -293,8 +310,7 @@
       dark:prose-a:text-sky-300
       dark:prose-code:bg-slate-800 dark:prose-code:text-slate-100
       dark:prose-pre:bg-slate-900
-      dark:prose-th:text-white
-      dark:prose-blockquote:bg-slate-900 dark:prose-blockquote:text-slate-400;
+      dark:prose-th:text-white;
     font-size: 17px;
     line-height: 32px;
   }
@@ -471,16 +487,40 @@
   .doc-prose th {
     @apply text-left;
     background-color: var(--app-code-bg);
-    border-bottom-color: var(--app-border);
+    border-bottom: 1px solid var(--app-border);
   }
 
   .doc-prose td {
-    border-bottom-color: var(--app-border);
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  /* The wrapper already draws the bottom edge; a second line there reads as a doubled border. */
+  .doc-prose tbody tr:last-child td {
+    border-bottom: none;
   }
 
   /* Keep flags like `--port <n>` on one line; the wrapper scrolls if needed. */
   .doc-prose :is(th, td) code {
     @apply whitespace-nowrap;
+  }
+
+  /* GFM task items: the checkbox is the marker, no bullet alongside. */
+  .doc-prose :where(li.task-list-item):not(:where([class~=not-prose],[class~=not-prose] *)) {
+    list-style: none;
+  }
+
+  /* Footnotes read as an appendix: separated, slightly smaller, quieter. */
+  .doc-prose section[data-footnotes] {
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--app-border);
+    font-size: 0.85em;
+    color: var(--app-muted);
+  }
+
+  /* Content images get the same soft frame as tables and code. */
+  .doc-prose :where(img):not(:where([class~=not-prose],[class~=not-prose] *)) {
+    @apply rounded-lg;
   }
 
   /* Underline body links: colour alone is a weak cue next to dark body text. */
@@ -494,17 +534,17 @@
   }
 
   @media (hover: hover) {
-    .doc-prose :where(h2, h3, h4) a {
+    .doc-prose :where(h1, h2, h3, h4, h5, h6) a {
       @apply relative;
     }
 
-    .doc-prose :where(h2, h3, h4) a::before {
+    .doc-prose :where(h1, h2, h3, h4, h5, h6) a::before {
       content: '#';
       @apply absolute -left-[1.1em] font-normal opacity-0 transition-opacity;
       color: var(--app-faint);
     }
 
-    .doc-prose :where(h2, h3, h4):hover a::before {
+    .doc-prose :where(h1, h2, h3, h4, h5, h6):hover a::before {
       @apply opacity-100;
     }
   }
@@ -572,6 +612,18 @@
     border-bottom-right-radius: 0;
     background-color: color-mix(in srgb, var(--app-bg) 58%, transparent);
     backdrop-filter: blur(6px);
+  }
+
+  /* Hidden until hover so it never covers the first code line; touch devices keep it visible. */
+  @media (hover: hover) {
+    .code-copy-button {
+      opacity: 0;
+    }
+
+    .code-block-wrap:hover .code-copy-button,
+    .code-copy-button:focus-visible {
+      opacity: 1;
+    }
   }
 
   .code-copy-button svg {
@@ -863,8 +915,13 @@
   }
 
   .doc-prose :where(blockquote):not(:where([class~=not-prose],[class~=not-prose] *)) {
+    background-color: var(--app-code-bg);
     border-color: var(--app-border);
     color: var(--app-muted);
+  }
+
+  .doc-prose :where(hr):not(:where([class~=not-prose],[class~=not-prose] *)) {
+    border-color: var(--app-border);
   }
 
   .doc-prose :where(code:not(pre code)):not(:where([class~=not-prose],[class~=not-prose] *)) {
@@ -931,7 +988,7 @@
 
   .review-overview-source {
     @apply break-all text-left font-mono text-sm;
-    color: #0284c7;
+    color: var(--app-link);
   }
 
   .review-overview-source:hover {
@@ -1027,6 +1084,11 @@
     color: var(--app-fg);
   }
 
+  /* Same dim as the mermaid dialog; Tailwind preflight resets the native ::backdrop. */
+  .comment-dialog::backdrop {
+    background-color: rgb(2 6 23 / 0.6);
+  }
+
   .comment-dialog::before {
     content: "";
     position: absolute;
@@ -1082,7 +1144,7 @@
   }
 
   .comment-text:focus {
-    border-color: #38bdf8;
+    border-color: var(--app-link);
   }
 
   .comment-shot {
@@ -1151,11 +1213,33 @@
 
 @layer base {
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #0284c7;
+    outline: 2px solid var(--app-link);
     outline-offset: 3px;
   }
 
   ::selection {
     background-color: rgb(125 211 252 / 0.35);
+  }
+}
+
+@media print {
+  .app-sidebar,
+  .app-toc,
+  .page-toolbar,
+  .page-nav,
+  .reload-banner,
+  .page-processing-toast,
+  .review-badge,
+  .clear-search-highlights-floating,
+  .review-bars {
+    display: none !important;
+  }
+
+  .app-layout {
+    display: block;
+  }
+
+  .app-main {
+    padding: 0;
   }
 }

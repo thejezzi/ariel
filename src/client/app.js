@@ -78,6 +78,8 @@ function applyTheme(theme) {
 	localStorage.setItem(THEME_STORAGE_KEY, theme);
 	if (select) select.value = theme;
 	syncCodeTheme(theme);
+	// Diagrams bake their colors in at render time, so a theme change needs a re-render.
+	renderMermaid();
 }
 
 function escapeHtml(text) {
@@ -630,6 +632,12 @@ async function renderMermaid() {
 	if (!blocks.length) return;
 	const mermaid = await getMermaidModule();
 	const currentTheme = localStorage.getItem(THEME_STORAGE_KEY) || "system";
+	// A re-render (theme change) must start from the source again; otherwise
+	// mermaid re-parses the svg markup it produced the last time.
+	for (const block of blocks) {
+		if (block.querySelector("svg")) block.textContent = block.dataset.mermaidSource;
+		block.removeAttribute("data-processed");
+	}
 	mermaid.initialize({
 		startOnLoad: false,
 		theme: isDarkLikeTheme(currentTheme) ? "dark" : "default",

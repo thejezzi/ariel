@@ -114,6 +114,12 @@ function rewriteAssetSources(html: string, routePath: string): string {
   });
 }
 
+// React 19 hoists <link rel="preload" as="image"> for every image into the
+// static markup; inside #page-content those would be stray body-level tags.
+function stripImagePreloads(html: string): string {
+  return html.replace(/<link rel="preload" as="image"[^>]*\/?>/g, "");
+}
+
 function extractAnchorIds(html: string): string[] {
   return [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
 }
@@ -184,7 +190,7 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
   });
 
   const Content = runtime.default;
-  const html = rewriteAssetSources(rewriteDocLinks(renderToStaticMarkup(React.createElement(Content)), routePath), routePath);
+  const html = stripImagePreloads(rewriteAssetSources(rewriteDocLinks(renderToStaticMarkup(React.createElement(Content)), routePath), routePath));
   const title = typeof data.title === 'string' ? data.title : titleFromName(path.basename(filePath));
 
   return {
