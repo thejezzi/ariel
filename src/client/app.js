@@ -4,6 +4,7 @@ const state = {
 	searchDocs: [],
 	searchOpen: false,
 	activeSearchQuery: "",
+	searchMatchIndex: 0,
 };
 const THEME_STORAGE_KEY = "docs-renderer-theme";
 const RELOAD_MODE_STORAGE_KEY = "docs-renderer-reload-mode";
@@ -161,6 +162,7 @@ function setActiveSearchResult(index) {
 function openSearchResult(button) {
 	if (!button) return;
 	state.activeSearchQuery = button.dataset.query || "";
+	state.searchMatchIndex = 0;
 	closeSearch();
 	navigate(button.dataset.route).catch(console.error);
 }
@@ -217,8 +219,8 @@ function runSearch(query) {
 }
 
 function positionSearchHighlightButton() {
-	const button = document.getElementById("clear-search-highlights");
-	if (!button) return;
+	const controls = document.getElementById("search-highlight-controls");
+	if (!controls) return;
 
 	const toc = document.querySelector(".app-toc");
 	const isDesktopTocVisible =
@@ -227,18 +229,18 @@ function positionSearchHighlightButton() {
 		getComputedStyle(toc).display !== "none";
 
 	if (!isDesktopTocVisible) {
-		button.style.right = "1.5rem";
+		controls.style.right = "1.5rem";
 		return;
 	}
 
 	const rect = toc.getBoundingClientRect();
 	const gap = Math.max(window.innerWidth - rect.left, 24);
-	button.style.right = `${gap + 24}px`;
+	controls.style.right = `${gap + 24}px`;
 }
 
 function setSearchHighlightButtonVisible(visible) {
-	const button = document.getElementById("clear-search-highlights");
-	if (button) button.hidden = !visible;
+	const controls = document.getElementById("search-highlight-controls");
+	if (controls) controls.hidden = !visible;
 	if (visible) positionSearchHighlightButton();
 }
 
@@ -252,6 +254,7 @@ function clearSearchHighlights() {
 
 	content.normalize();
 	state.activeSearchQuery = "";
+	state.searchMatchIndex = 0;
 	setSearchHighlightButtonVisible(false);
 }
 
@@ -301,10 +304,31 @@ function highlightSearchMatches() {
 		node.parentNode.replaceChild(fragment, node);
 	}
 
-	const first = content.querySelector(".search-highlight-body");
-	if (first && !location.hash)
-		first.scrollIntoView({ block: "center", behavior: "auto" });
-	setSearchHighlightButtonVisible(Boolean(first));
+	const marks = [...content.querySelectorAll("mark.search-highlight-body")];
+	if (marks.length && !location.hash)
+		focusSearchMatch(Math.min(state.searchMatchIndex, marks.length - 1));
+	else if (marks.length) updateSearchHighlightCount(marks.length);
+	else state.searchMatchIndex = 0;
+	setSearchHighlightButtonVisible(Boolean(marks.length));
+}
+
+function updateSearchHighlightCount(total) {
+	const label = document.getElementById("search-highlight-count");
+	if (label)
+		label.textContent = total ? `${state.searchMatchIndex + 1}/${total}` : "";
+}
+
+function focusSearchMatch(index) {
+	const marks = [...document.querySelectorAll("mark.search-highlight-body")];
+	if (!marks.length) return;
+	// Wrap around at both ends so "next" from the last match lands on the first.
+	const current = ((index % marks.length) + marks.length) % marks.length;
+	state.searchMatchIndex = current;
+	marks.forEach((mark) => mark.classList.remove("search-highlight-current"));
+	const mark = marks[current];
+	mark.classList.add("search-highlight-current");
+	mark.scrollIntoView({ block: "center", behavior: "auto" });
+	updateSearchHighlightCount(marks.length);
 }
 
 function initSearch() {
@@ -360,6 +384,24 @@ function initSearch() {
 			return;
 		}
 
+		if (state.activeSearchQuery) {
+			const target = event.target;
+			const inEditable =
+				target instanceof HTMLInputElement ||
+				target instanceof HTMLTextAreaElement ||
+				target?.isContentEditable;
+			if (
+				!inEditable &&
+				(event.key === "F3" ||
+					((event.ctrlKey || event.metaKey) &&
+						event.key.toLowerCase() === "g"))
+			) {
+				event.preventDefault();
+				focusSearchMatch(state.searchMatchIndex + (event.shiftKey ? -1 : 1));
+				return;
+			}
+		}
+
 		if (event.key === "Escape" && state.searchOpen) {
 			event.preventDefault();
 			closeSearch();
@@ -373,6 +415,16 @@ function initSearch() {
 	document
 		.getElementById("clear-search-highlights")
 		?.addEventListener("click", () => clearSearchHighlights());
+	document
+		.getElementById("search-highlight-prev")
+		?.addEventListener("click", () =>
+			focusSearchMatch(state.searchMatchIndex - 1),
+		);
+	document
+		.getElementById("search-highlight-next")
+		?.addEventListener("click", () =>
+			focusSearchMatch(state.searchMatchIndex + 1),
+		);
 	window.addEventListener("resize", () => positionSearchHighlightButton());
 	window.addEventListener("scroll", () => positionSearchHighlightButton(), {
 		passive: true,

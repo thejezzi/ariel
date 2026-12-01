@@ -10,7 +10,7 @@ Local documentation renderer for a simple `docs/` folder.
 - Sidebar tree from directory structure
 - `.order` files for explicit ordering
 - Start page resolved from the highest-level `README.md`
-- Local full-text search with keyboard shortcuts
+- Local full-text search with keyboard shortcuts and in-page match navigation
 - Live reload with Auto / On click / Off modes, keeping your scroll position across reloads
 - GitHub-style admonitions such as `> [!NOTE]`
 - Broken internal link warnings with inline indicators

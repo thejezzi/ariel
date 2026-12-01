@@ -96,14 +96,28 @@
       </div>
     </div>
 
-    <button
-      id="clear-search-highlights"
-      class="clear-search-highlights clear-search-highlights-floating"
-      type="button"
-      hidden
-    >
-      Clear highlights
-    </button>
+    <div id="search-highlight-controls" class="search-highlight-controls" hidden>
+      <span id="search-highlight-count" class="search-highlight-count"></span>
+      <button
+        id="search-highlight-prev"
+        class="search-highlight-nav"
+        type="button"
+        aria-label="Previous match"
+      >
+        ↑
+      </button>
+      <button
+        id="search-highlight-next"
+        class="search-highlight-nav"
+        type="button"
+        aria-label="Next match"
+      >
+        ↓
+      </button>
+      <button id="clear-search-highlights" class="clear-search-highlights" type="button">
+        Clear
+      </button>
+    </div>
     <button id="reload-banner" class="reload-banner" type="button" hidden>
       Docs changed — click to reload
     </button>

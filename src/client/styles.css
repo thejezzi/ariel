@@ -182,6 +182,10 @@
     color: inherit;
   }
 
+  .search-highlight-current {
+    background-color: #facc15;
+  }
+
   .search-highlight-body {
     scroll-margin-top: 8rem;
   }
@@ -272,20 +276,37 @@
     @apply mb-0 flex flex-wrap items-center gap-2 text-sm text-slate-400 dark:text-slate-500;
   }
 
+  /* Floating match navigator shown while page highlights are active. */
+  .search-highlight-controls {
+    @apply fixed bottom-6 z-40 flex items-center gap-1 rounded-full border px-2 py-1 shadow-lg;
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
+    color: var(--app-muted);
+  }
+
+  .search-highlight-count {
+    @apply px-1.5 text-xs font-medium tabular-nums;
+    color: var(--app-fg);
+  }
+
+  .search-highlight-nav,
   .clear-search-highlights {
-    @apply shrink-0 rounded-md border px-3 py-2 text-xs font-medium transition shadow-lg;
-    border-color: #facc15;
-    background-color: #fef08a;
-    color: #713f12;
+    @apply flex h-8 items-center justify-center rounded-full text-xs font-medium transition;
+    color: var(--app-muted);
   }
 
+  .search-highlight-nav {
+    @apply w-8;
+  }
+
+  .clear-search-highlights {
+    @apply px-2.5;
+  }
+
+  .search-highlight-nav:hover,
   .clear-search-highlights:hover {
-    background-color: #fde047;
-    color: #5f370e;
-  }
-
-  .clear-search-highlights-floating {
-    @apply fixed right-6 bottom-6 z-40;
+    background-color: var(--app-surface-hover);
+    color: var(--app-fg);
   }
 
   .doc-prose {
@@ -1230,7 +1251,7 @@
   .reload-banner,
   .page-processing-toast,
   .review-badge,
-  .clear-search-highlights-floating,
+  .search-highlight-controls,
   .review-bars {
     display: none !important;
   }
