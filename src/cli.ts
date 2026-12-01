@@ -12,6 +12,7 @@ interface RunOptions {
   port: string;
   open: boolean;
   review: boolean;
+  exclude: string[];
 }
 
 async function runApp(targetPath: string, options: RunOptions) {
@@ -24,6 +25,7 @@ async function runApp(targetPath: string, options: RunOptions) {
     docsDir: target.docsDir,
     port,
     singleFile: target.singleFile,
+    exclude: options.exclude,
     review: options.review,
   });
   const url = `http://localhost:${server.port}/${server.site.startPage}`;
@@ -34,18 +36,22 @@ async function runApp(targetPath: string, options: RunOptions) {
   if (options.open) await open(url);
 }
 
-async function runExport(outputPath: string, targetPath: string) {
+async function runExport(outputPath: string, targetPath: string, exclude: string[]) {
   const invocationDir = getInvocationDir();
   const target = await resolveDocsTarget(path.resolve(invocationDir, targetPath));
   const result = await exportStatic({
     docsDir: target.docsDir,
     singleFile: target.singleFile,
+    exclude,
     outputFile: path.resolve(invocationDir, outputPath),
   });
   console.log(
     `Wrote ${result.outputFile} (${result.pages} pages, ${result.assets} inlined assets)`,
   );
 }
+
+// Repeatable --exclude, so `-e drafts -e "**/*.tmp.md"` accumulates.
+const collectExclude = (value: string, previous: string[]) => previous.concat(value);
 
 const program = new Command();
 
@@ -57,6 +63,12 @@ program
   .option('-p, --port <port>', 'port to listen on', '3232')
   .option('--no-open', 'do not open the browser automatically')
   .option('--review', 'enable review mode: comment on blocks, screenshots, copy as markdown', false)
+  .option(
+    '-e, --exclude <pattern>',
+    'leave out a file, folder or glob, relative to the docs folder (repeatable)',
+    collectExclude,
+    [] as string[],
+  )
   .action(async (targetPath, options) => {
     await runApp(targetPath, options as RunOptions);
   });
@@ -67,7 +79,7 @@ program
   .argument('<output>', 'path of the .html file to write')
   .argument('[path]', 'docs directory, project folder containing ./docs, or a single .md/.mdx file', '.')
   .action(async (outputPath: string, targetPath: string) => {
-    await runExport(outputPath, targetPath);
+    await runExport(outputPath, targetPath, program.opts().exclude as string[]);
   });
 
 program.parseAsync(process.argv).catch((error) => {

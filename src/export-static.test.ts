@@ -19,9 +19,9 @@ async function writeDocs(files: Record<string, string>) {
 }
 
 // Keeps the suite offline: no Mermaid download during export.
-async function exportDocs() {
+async function exportDocs(exclude?: string[]) {
 	const outputFile = path.join(root, "out", "docs.html");
-	const result = await exportStatic({ docsDir: root, outputFile, mermaid: "" });
+	const result = await exportStatic({ docsDir: root, outputFile, mermaid: "", exclude });
 	return { ...result, html: await fs.readFile(outputFile, "utf8") };
 }
 
@@ -94,5 +94,18 @@ describe("static export", () => {
 		} finally {
 			await browser.close();
 		}
+	});
+
+	it("leaves excluded pages out of the export and its search", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nVisible body.\n",
+			"drafts/wip.md": "# Wip\n\nSecret drafting notes.\n",
+		});
+
+		const { html, pages } = await exportDocs(["drafts"]);
+
+		expect(pages).toBe(1);
+		expect(html).toContain("Visible body.");
+		expect(html).not.toContain("Secret drafting notes.");
 	});
 });

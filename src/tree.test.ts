@@ -62,4 +62,46 @@ describe('buildSiteData', () => {
     await fs.writeFile(path.join(root, 'config.json'), '{}');
     await expect(buildSiteData(root, { singleFile: 'config.json' })).rejects.toThrow(/Single-file mode only supports/);
   });
+
+  it('leaves out excluded folders and files', async () => {
+    await fs.mkdir(path.join(root, 'drafts', 'deep'), { recursive: true });
+    await fs.mkdir(path.join(root, 'guides'), { recursive: true });
+    await fs.writeFile(path.join(root, 'README.md'), '# Home');
+    await fs.writeFile(path.join(root, 'drafts', 'wip.md'), '# Wip');
+    await fs.writeFile(path.join(root, 'drafts', 'deep', 'idea.md'), '# Idea');
+    await fs.writeFile(path.join(root, 'guides', 'intro.md'), '# Intro');
+    await fs.writeFile(path.join(root, 'guides', 'old.tmp.md'), '# Old');
+
+    const site = await buildSiteData(root, { exclude: ['drafts', '**/*.tmp.md'] });
+
+    expect(site.tree.map((node) => node.name)).toEqual(['README.md', 'guides']);
+    expect(site.tree[1].children?.map((child) => child.name)).toEqual(['intro.md']);
+  });
+
+  it('excludes a single file by name or glob', async () => {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, 'README.md'), '# Home');
+    await fs.writeFile(path.join(root, 'CHANGELOG.md'), '# Changelog');
+
+    const site = await buildSiteData(root, { exclude: ['CHANGELOG.md'] });
+
+    expect(site.tree.map((node) => node.name)).toEqual(['README.md']);
+  });
+
+  it('falls back to the next page when README is excluded', async () => {
+    await fs.mkdir(path.join(root, 'guides'), { recursive: true });
+    await fs.writeFile(path.join(root, 'README.md'), '# Home');
+    await fs.writeFile(path.join(root, 'guides', 'intro.md'), '# Intro');
+
+    const site = await buildSiteData(root, { exclude: ['README.md'] });
+
+    expect(site.startPage).toBe('guides/intro');
+  });
+
+  it('errors when every page is excluded', async () => {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, 'README.md'), '# Home');
+
+    await expect(buildSiteData(root, { exclude: ['*.md'] })).rejects.toThrow(/No \.md or \.mdx files found/);
+  });
 });

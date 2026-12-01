@@ -13,6 +13,7 @@ docs-renderer [path]
 | `--port <n>` | preferred server port |
 | `--no-open` | don't auto-open browser |
 | `--review` | enable review mode: comment on selected text, screenshots, copy as markdown |
+| `-e, --exclude <pattern>` | leave out a file, folder or glob relative to the docs folder; repeatable |
 
 ## Review mode
 
@@ -54,6 +55,19 @@ CSS, the app, the search index and local images are inlined, so the result needs
 no `assets/` folder and no network. Routes become `#/route` links, which is why
 `index.html#/guides/install` opens a page directly. Review mode and live reload
 are server features and are not part of an export.
+
+## Excluding pages
+
+`--exclude` skips files and folders for both the server and the export:
+
+```bash
+docs-renderer ./docs --exclude drafts --exclude "**/*.tmp.md"
+docs-renderer render my-docs.html ./docs --exclude drafts
+```
+
+A plain name matches at any depth; a pattern with `/` or `*` is matched against
+the whole path relative to the docs folder, so `*.md` only hits top-level files.
+Excluded folders are not read at all, which also speeds up the start.
 
 ## Examples
 

@@ -11,6 +11,7 @@ export interface ExportStaticOptions {
 	docsDir: string;
 	outputFile: string;
 	singleFile?: string;
+	exclude?: string[];
 	// Tests pass a stub so they never hit the network.
 	mermaid?: string;
 }
@@ -87,6 +88,7 @@ export async function exportStatic(
 ): Promise<ExportStaticResult> {
 	const site = await buildSiteData(options.docsDir, {
 		singleFile: options.singleFile,
+		exclude: options.exclude,
 	});
 	const files = flattenFiles(site.tree);
 	const pages: PageData[] = [];

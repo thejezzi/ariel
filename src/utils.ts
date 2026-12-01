@@ -39,6 +39,71 @@ export function routeFromRelativePath(relativePath: string): string {
 	return posix.replace(/\.(md|mdx)$/i, "");
 }
 
+// Small glob to regex conversion, kept here instead of path.matchesGlob so the
+// CLI does not depend on a Node version that only newer releases ship.
+// Single pass: a second regex over the output would rewrite the groups it
+// just inserted ("(?:.*/)?" contains both ? and *).
+function globToRegExp(pattern: string): RegExp {
+	let source = "";
+	for (let index = 0; index < pattern.length; index += 1) {
+		const char = pattern[index];
+		if (char === "*") {
+			if (pattern[index + 1] === "*") {
+				index += 1;
+				if (pattern[index + 1] === "/") {
+					index += 1;
+					source += "(?:.*/)?";
+				} else {
+					source += ".*";
+				}
+			} else {
+				source += "[^/]*";
+			}
+			continue;
+		}
+		if (char === "?") {
+			source += "[^/]";
+			continue;
+		}
+		source += char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+	}
+	return new RegExp(`^${source}$`);
+}
+
+// Matches a docs-relative path against --exclude patterns. A plain name such
+// as "drafts" matches that file or directory at any depth; anything with a
+// slash or glob character is matched against the whole relative path, so
+// "*.md" only hits top-level files and does not silently empty the site.
+export function createExcludeMatcher(
+	patterns: string[] = [],
+): (relativePath: string) => boolean {
+	const plain: string[] = [];
+	const globs: RegExp[] = [];
+
+	for (const raw of patterns) {
+		const pattern = toPosixPath(raw.trim())
+			.replace(/^\.\//, "")
+			.replace(/\/+$/, "");
+		if (!pattern) continue;
+		if (/[*?]/.test(pattern) || pattern.includes("/")) {
+			globs.push(globToRegExp(pattern));
+		} else {
+			plain.push(pattern);
+		}
+	}
+
+	if (plain.length === 0 && globs.length === 0) return () => false;
+
+	return (relativePath: string) => {
+		const posix = toPosixPath(relativePath);
+		const segments = posix.split("/");
+		return (
+			segments.some((segment) => plain.includes(segment)) ||
+			globs.some((glob) => glob.test(posix))
+		);
+	};
+}
+
 function resolveRouteRelativePath(
 	targetPath: string,
 	currentRoutePath: string,

@@ -56,6 +56,24 @@ becomes the docs directory and the route is the file basename.
 Only `.md` and `.mdx` files are supported in single-file mode; other files exit
 with a clear error.
 
+## Excluding files and folders
+
+`--exclude` (or `-e`) leaves files, folders or globs out of the site, relative
+to the docs folder. Repeat it for several patterns:
+
+```bash
+node dist/cli.js --exclude drafts --exclude "**/*.tmp.md"
+node dist/cli.js render docs.html --exclude drafts
+```
+
+- A plain name (`drafts`, `CHANGELOG.md`) matches at any depth.
+- A pattern with `/` or `*` matches the whole relative path, so `*.md` only hits
+  top-level files and `guides/*` covers that folder.
+- Excluded folders are never read, so excluding a large folder also makes the
+  start faster.
+- The sidebar, search index and static export all follow the same list. If the
+  start page is excluded, the next page becomes the start page.
+
 ## Live reload
 
 The sidebar footer has a **Live reload** selector with three modes:

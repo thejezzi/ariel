@@ -23,6 +23,8 @@ export interface StartServerOptions {
 	docsDir: string;
 	port: number;
 	singleFile?: string;
+	// Docs-relative globs or names to leave out, e.g. "drafts".
+	exclude?: string[];
 	// Review mode stays off unless asked for: no review endpoints, no
 	// /review-assets, no screenshots.
 	review?: boolean;
@@ -59,6 +61,7 @@ export async function startServer(options: StartServerOptions) {
 	const app = express();
 	const site = await buildSiteData(options.docsDir, {
 		singleFile: options.singleFile,
+		exclude: options.exclude,
 	});
 	const clientPath = getClientDir();
 	const clientIndexHtml = await fs.readFile(
@@ -177,6 +180,7 @@ export async function startServer(options: StartServerOptions) {
 	async function getSite() {
 		cachedSite ??= await buildSiteData(options.docsDir, {
 			singleFile: options.singleFile,
+			exclude: options.exclude,
 		});
 		return cachedSite;
 	}

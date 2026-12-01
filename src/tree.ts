@@ -4,6 +4,7 @@ import { parseOrderFile, sortNames } from "./order.js";
 import type { DocNode, SiteData } from "./types.js";
 import {
 	IGNORED_DIR_NAMES,
+	createExcludeMatcher,
 	isDocFile,
 	routeFromRelativePath,
 	titleFromName,
@@ -50,6 +51,7 @@ function moveReadmeFirst(nodes: DocNode[], isRootDir: boolean): DocNode[] {
 async function buildNodes(
 	rootDir: string,
 	currentDir: string,
+	excluded: (relativePath: string) => boolean,
 ): Promise<DocNode[]> {
 	const entries = sortNames(
 		await readDirectoryEntries(currentDir),
@@ -58,9 +60,12 @@ async function buildNodes(
 	const nodes: DocNode[] = [];
 
 	for (const entry of entries) {
-		const relativePath = path.relative(rootDir, entry.absolutePath);
+		const relativePath = toPosixPath(path.relative(rootDir, entry.absolutePath));
+		// Skip excluded directories before walking them, so a large excluded
+		// folder costs nothing.
+		if (excluded(relativePath)) continue;
 		if (entry.isDirectory) {
-			const children = await buildNodes(rootDir, entry.absolutePath);
+			const children = await buildNodes(rootDir, entry.absolutePath, excluded);
 			if (children.length === 0) continue;
 			nodes.push({
 				kind: "directory",
@@ -111,6 +116,8 @@ function findStartPage(files: DocNode[]): DocNode {
 
 export interface BuildSiteDataOptions {
 	singleFile?: string;
+	// Docs-relative globs or names to leave out, e.g. "drafts" or "**/*.tmp.md".
+	exclude?: string[];
 }
 
 export async function buildSiteData(
@@ -134,7 +141,11 @@ export async function buildSiteData(
 		};
 	}
 
-	const tree = await buildNodes(resolvedDocsDir, resolvedDocsDir);
+	const tree = await buildNodes(
+		resolvedDocsDir,
+		resolvedDocsDir,
+		createExcludeMatcher(options.exclude),
+	);
 	const files = flattenFiles(tree);
 	if (files.length === 0)
 		throw new Error(`No .md or .mdx files found in ${resolvedDocsDir}`);
