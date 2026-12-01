@@ -103,4 +103,41 @@ describe('renderDocument', () => {
     expect(page.html).toContain('admonition-title">Note<');
     expect(page.html).toContain('Hello note');
   });
+
+  it('treats prose between horizontal rules as content, not frontmatter', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(
+      file,
+      '---\n\nThis text has a colon: it is prose, not YAML.\n\n---\n\n# Title\n\nBody\n',
+    );
+
+    const page = await renderDocument(file, 'README');
+
+    expect(page.html).toContain('This text has a colon');
+    expect(page.html).toContain('Body');
+  });
+
+  it('keeps content when a document opens with a horizontal rule', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '---\n\n# Title\n\nBody text.\n');
+
+    const page = await renderDocument(file, 'README');
+
+    expect(page.html).toContain('<h1');
+    expect(page.html).toContain('Body text.');
+  });
+
+  it('still reads real frontmatter', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '---\ntitle: Custom Title\n---\n\nBody\n');
+
+    const page = await renderDocument(file, 'README');
+
+    expect(page.title).toBe('Custom Title');
+    expect(page.html).toContain('Body');
+    expect(page.html).not.toContain('Custom Title');
+  });
 });

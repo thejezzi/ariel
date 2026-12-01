@@ -83,9 +83,35 @@ function hoistReferenceDefinitions(source: string): { content: string; lineMap: 
 }
 
 // Frontmatter is stripped before parsing, so its lines shift every position.
-function frontmatterLineCount(source: string): number {
-  const match = source.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/);
-  return match ? match[0].split('\n').length - 1 : 0;
+const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
+
+// A leading "---" is only frontmatter when a closing fence follows, the block
+// opens with a key instead of a blank line, and it parses to a YAML mapping.
+// Prose between two horizontal rules otherwise parses as YAML too, which
+// either throws or silently drops the block; a document that opens with "---"
+// and never closes it would be swallowed entirely.
+function splitFrontmatter(source: string): {
+  content: string;
+  data: Record<string, unknown>;
+  offset: number;
+} {
+  const match = source.match(FRONTMATTER_RE);
+  if (!match) return { content: source, data: {}, offset: 0 };
+  const block = match[0].slice(4, match[0].lastIndexOf('---'));
+  // A blank first line means the author wrote a horizontal rule, not YAML.
+  if (!block || /^[ \t]*\r?\n/.test(block)) {
+    return { content: source, data: {}, offset: 0 };
+  }
+  try {
+    const { content, data } = matter(source);
+    // YAML scalars (prose without a key) are not frontmatter either.
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { content: source, data: {}, offset: 0 };
+    }
+    return { content, data, offset: match[0].split('\n').length - 1 };
+  } catch {
+    return { content: source, data: {}, offset: 0 };
+  }
 }
 
 const prettyCodeOptions = {
@@ -160,9 +186,8 @@ function unwrapMermaid() {
 
 export async function renderDocument(filePath: string, routePath: string, _docsDir?: string): Promise<PageData> {
   const source = await fs.readFile(filePath, 'utf8');
-  const { content, data } = matter(source);
+  const { content, data, offset: frontmatterOffset } = splitFrontmatter(source);
   const extension = path.extname(filePath).toLowerCase();
-  const frontmatterOffset = frontmatterLineCount(source);
   const { content: preparedContent, lineMap } = hoistReferenceDefinitions(content);
   const mapLine = (line: number) =>
     frontmatterOffset + (lineMap[line - 1] ?? line);

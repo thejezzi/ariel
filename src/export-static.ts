@@ -89,9 +89,16 @@ export async function exportStatic(
 		singleFile: options.singleFile,
 	});
 	const files = flattenFiles(site.tree);
-	const pages: PageData[] = await Promise.all(
-		files.map((node) => renderDocument(node.filePath!, node.routePath, options.docsDir)),
-	);
+	const pages: PageData[] = [];
+	// A parse error from one page is useless without knowing which one it was.
+	for (const node of files) {
+		try {
+			pages.push(await renderDocument(node.filePath!, node.routePath, options.docsDir));
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new Error(`Could not render ${node.routePath}: ${reason}`);
+		}
+	}
 
 	let assetCount = 0;
 	const inlinedPages: PageData[] = [];
