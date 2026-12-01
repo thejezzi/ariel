@@ -230,7 +230,7 @@
   }
 
   .app-main-inner {
-    @apply relative;
+    @apply relative max-w-[78ch];
   }
 
   .page-processing-toast,
@@ -310,7 +310,7 @@
   }
 
   .doc-prose {
-    @apply prose prose-slate max-w-none
+    @apply prose prose-slate max-w-[70ch]
       prose-headings:scroll-mt-24
       prose-headings:tracking-tight
       prose-h1:mb-6 prose-h1:text-[2rem] prose-h1:font-bold prose-h1:leading-10
@@ -334,20 +334,6 @@
       dark:prose-th:text-white;
     font-size: 17px;
     line-height: 32px;
-  }
-
-  /* Text lives in a centered reading column; tables and code blocks (the
-     top-level .table-scroll and .code-block-wrap wrappers) span the full
-     main area so wide content stays readable. */
-  .doc-prose > :where(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, hr, section[data-footnotes], .admonition, .mermaid-inline-wrap) {
-    max-width: var(--reading-width);
-    margin-inline: auto;
-  }
-
-  .page-toolbar,
-  .page-nav {
-    max-width: var(--reading-width);
-    margin-inline: auto;
   }
 
   .doc-prose :where(h4, h5, h6):not(:where([class~=not-prose],[class~=not-prose] *)) {
@@ -783,7 +769,6 @@
     --app-link: #0369a1;
     --app-link-hover: #075985;
     --app-accent: #0f172a;
-    --reading-width: 750px;
   }
 
   html.dark {
@@ -1088,8 +1073,6 @@
      whatever the nesting (lists, tables clip overflow); positions come from drawReviewBars(). */
   .review-bars {
     @apply pointer-events-none absolute inset-0;
-    max-width: var(--reading-width);
-    margin-inline: auto;
   }
 
   .review-bar {
