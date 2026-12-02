@@ -150,6 +150,36 @@ describe("static export", () => {
 		}
 	});
 
+	it("finds fuzzy matches and highlights the matched word", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nIntro text.\n",
+			"guides/install.md": "# Install\n\nA widget appears here.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			await page.keyboard.press("/");
+			await page.fill("#search-input", "wigdet");
+			await page.waitForFunction(
+				() => document.querySelector(".search-result-snippet")?.textContent?.includes("widget"),
+			);
+			expect(await page.locator(".search-result-title").textContent()).toBe("Install");
+			await page.locator(".search-result").first().click();
+
+			await page.waitForFunction(
+				() => document.querySelectorAll("mark.search-highlight-body").length === 1,
+			);
+			expect(await page.locator("mark.search-highlight-body").textContent()).toBe("widget");
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("keeps highlighting when a page has an invalid mermaid diagram", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nPlain page.\n",

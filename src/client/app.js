@@ -99,6 +99,12 @@ function escapeRegExp(text) {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// Input comes from the documentation renderer, Mermaid or escaped interface markup.
+function setTrustedHtml(element, html) {
+	const parsed = new DOMParser().parseFromString(html, "text/html");
+	element.replaceChildren(...parsed.body.childNodes);
+}
+
 // Static exports open from disk, where path routes do not exist: the route
 // moves into the fragment so navigation never leaves the single HTML file.
 function routeHref(routePath, hash = "") {
@@ -152,23 +158,78 @@ function prepareStaticContent() {
 	});
 }
 
+function fuzzyDistance(a, b, maxDistance) {
+	if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
+	let twoRowsAgo = null;
+	let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+	for (let i = 1; i <= a.length; i++) {
+		const current = [i];
+		for (let j = 1; j <= b.length; j++) {
+			current[j] = Math.min(
+				previous[j] + 1,
+				current[j - 1] + 1,
+				previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+			);
+			if (
+				twoRowsAgo &&
+				a[i - 1] === b[j - 2] &&
+				a[i - 2] === b[j - 1]
+			)
+				current[j] = Math.min(current[j], twoRowsAgo[j - 2] + 1);
+		}
+		twoRowsAgo = previous;
+		previous = current;
+	}
+	return previous[b.length];
+}
+
+function findFuzzyMatch(text, query) {
+	const q = query.toLowerCase();
+	if (/\s/.test(q)) return null;
+	let maxDistance = 0;
+	if (q.length >= 7) maxDistance = 2;
+	else if (q.length >= 4) maxDistance = 1;
+	if (!maxDistance) return null;
+	let best = null;
+	for (const match of text.matchAll(/[\p{L}\p{N}]+/gu)) {
+		const distance = fuzzyDistance(q, match[0].toLowerCase(), maxDistance);
+		if (distance > maxDistance || (best && distance >= best.distance)) continue;
+		best = { index: match.index, length: match[0].length, text: match[0], distance };
+	}
+	return best;
+}
+
 function highlightText(text, query) {
 	if (!query) return escapeHtml(text);
 	const escapedQuery = escapeRegExp(query);
-	return escapeHtml(text).replace(
-		new RegExp(`(${escapedQuery})`, "ig"),
-		'<mark class="search-highlight">$1</mark>',
-	);
+	if (text.toLowerCase().includes(query.toLowerCase())) {
+		return escapeHtml(text).replace(
+			new RegExp(`(${escapedQuery})`, "ig"),
+			'<mark class="search-highlight">$1</mark>',
+		);
+	}
+	const match = findFuzzyMatch(text, query);
+	if (!match) return escapeHtml(text);
+	const end = match.index + match.length;
+	return `${escapeHtml(text.slice(0, match.index))}<mark class="search-highlight">${escapeHtml(text.slice(match.index, end))}</mark>${escapeHtml(text.slice(end))}`;
 }
 
 function buildSearchSnippet(doc, query) {
 	const lowerBody = doc.bodyText.toLowerCase();
 	const lowerQuery = query.toLowerCase();
-	const index = lowerBody.indexOf(lowerQuery);
-	if (index === -1) return doc.bodyText.slice(0, 160);
+	const exactIndex = lowerBody.indexOf(lowerQuery);
+	const fuzzyMatch = exactIndex === -1 ? findFuzzyMatch(doc.bodyText, query) : null;
+	if (exactIndex === -1 && !fuzzyMatch) return doc.bodyText.slice(0, 160);
+	const index = exactIndex === -1 ? fuzzyMatch.index : exactIndex;
+	const matchLength = fuzzyMatch ? fuzzyMatch.length : query.length;
 	const start = Math.max(0, index - 50);
-	const end = Math.min(doc.bodyText.length, index + query.length + 90);
+	const end = Math.min(doc.bodyText.length, index + matchLength + 90);
 	return `${start > 0 ? "…" : ""}${doc.bodyText.slice(start, end)}${end < doc.bodyText.length ? "…" : ""}`;
+}
+
+function fuzzyScore(text, query, weight) {
+	const match = findFuzzyMatch(text, query);
+	return match ? weight - match.distance : 0;
 }
 
 function scoreSearchDoc(doc, query) {
@@ -182,14 +243,43 @@ function scoreSearchDoc(doc, query) {
 	else if (doc.headings.some((heading) => heading.toLowerCase().includes(q)))
 		score += 45;
 	if (doc.bodyText.toLowerCase().includes(q)) score += 10;
-	return score;
+	if (score) return score;
+
+	// Every fuzzy score stays below the weakest exact match (10).
+	let headingScore = 0;
+	for (const heading of doc.headings)
+		headingScore = Math.max(headingScore, fuzzyScore(heading, q, 7));
+	return Math.max(
+		fuzzyScore(doc.title, q, 9),
+		fuzzyScore(doc.routePath, q, 5),
+		headingScore,
+		fuzzyScore(doc.bodyText, q, 3),
+	);
 }
 
 function findSearchTarget(doc, query) {
-	const heading = doc.tableOfContents?.find((entry) =>
+	const entries = doc.tableOfContents || [];
+	const exactHeading = entries.find((entry) =>
 		entry.text.toLowerCase().includes(query.toLowerCase()),
 	);
+	let fuzzyHeading = null;
+	for (const entry of entries) {
+		const match = findFuzzyMatch(entry.text, query);
+		if (match && (!fuzzyHeading || match.distance < fuzzyHeading.distance))
+			fuzzyHeading = { entry, distance: match.distance };
+	}
+	const heading = exactHeading || fuzzyHeading?.entry;
 	return heading ? `${doc.routePath}#${heading.id}` : doc.routePath;
+}
+
+function findFuzzyResultQuery(doc, query) {
+	const bodyMatch = findFuzzyMatch(doc.bodyText, query);
+	if (bodyMatch) return bodyMatch.text;
+	for (const entry of doc.tableOfContents || []) {
+		const match = findFuzzyMatch(entry.text, query);
+		if (match) return match.text;
+	}
+	return findFuzzyMatch(doc.title, query)?.text || query;
 }
 
 function closeSearch() {
@@ -253,18 +343,22 @@ function runSearch(query) {
 		return;
 	}
 
-	root.innerHTML = results
-		.map(({ doc }) => {
+	setTrustedHtml(
+		root,
+		results
+		.map(({ doc, score }) => {
 			const targetRoute = findSearchTarget(doc, q);
+			const resultQuery = score < 10 ? findFuzzyResultQuery(doc, q) : q;
 			return `
-      <button type="button" class="search-result" data-route="${targetRoute}" data-query="${escapeHtml(q)}">
+      <button type="button" class="search-result" data-route="${escapeHtml(targetRoute)}" data-query="${escapeHtml(resultQuery)}">
         <div class="search-result-title">${highlightText(doc.title, q)}</div>
         <div class="search-result-path">/${escapeHtml(doc.routePath)}</div>
         <div class="search-result-snippet">${highlightText(buildSearchSnippet(doc, q), q)}</div>
       </button>
     `;
 		})
-		.join("");
+		.join(""),
+	);
 
 	root.querySelectorAll("[data-route]").forEach((button, index) => {
 		button.addEventListener("click", () => openSearchResult(button));
@@ -974,7 +1068,7 @@ async function renderExpandedMermaid(clone) {
 
 	const renderId = `mermaid-expanded-${++mermaidRenderCount}`;
 	const { svg } = await mermaid.render(renderId, source);
-	clone.innerHTML = svg;
+	setTrustedHtml(clone, svg);
 	return true;
 }
 
@@ -1066,12 +1160,12 @@ function getCheckIconSvg() {
 
 function setCopyButtonState(button, state) {
 	if (state === "copied") {
-		button.innerHTML = getCheckIconSvg();
+		setTrustedHtml(button, getCheckIconSvg());
 		button.setAttribute("aria-label", "Copied");
 		return;
 	}
 
-	button.innerHTML = getCopyIconSvg();
+	setTrustedHtml(button, getCopyIconSvg());
 	button.setAttribute(
 		"aria-label",
 		state === "failed" ? "Copy failed" : "Copy code",
@@ -1875,7 +1969,7 @@ async function navigate(routePath, push = true) {
 	state.page = data.page;
 	document.title = `${data.page.title} · Docs`;
 	reviewState.lastRoute = resolvedRoutePath;
-	document.getElementById("page-content").innerHTML = data.page.html;
+	setTrustedHtml(document.getElementById("page-content"), data.page.html);
 
 	const sidebar = document.getElementById("sidebar-tree");
 	sidebar.innerHTML = "";
@@ -1917,8 +2011,10 @@ async function navigate(routePath, push = true) {
 			state.page = processedData.page;
 			// Link validation must not wipe a text selection when nothing changed.
 			if (processedData.page.html === previousHtml) return;
-			document.getElementById("page-content").innerHTML =
-				processedData.page.html;
+			setTrustedHtml(
+				document.getElementById("page-content"),
+				processedData.page.html,
+			);
 			renderToc(processedData.page.tableOfContents || []);
 			enhanceContent();
 			syncCodeTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
