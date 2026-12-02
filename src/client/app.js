@@ -158,6 +158,213 @@ function prepareStaticContent() {
 	});
 }
 
+const LINK_PREVIEW_DELAY_MS = 400;
+const linkPreviewCache = new Map();
+let linkPreviewTimer = null;
+let linkPreviewTarget = null;
+let linkPreviewCard = null;
+
+// "#/route#anchor" (static export), "/route#anchor" (server) or "#anchor" (same page).
+function linkPreviewTargetFromHref(href) {
+	const trimmed = href.trim();
+	if (!trimmed || /^[a-z][a-z\d+.-]*:/i.test(trimmed) || trimmed.startsWith("//"))
+		return null;
+	let routePath;
+	let anchor = "";
+	if (staticData && trimmed.startsWith("#/")) {
+		[routePath = "", anchor = ""] = trimmed.slice(2).split("#");
+	} else if (trimmed.startsWith("#")) {
+		routePath = state.page?.routePath || "";
+		anchor = trimmed.slice(1);
+	} else if (trimmed.startsWith("/")) {
+		[routePath = "", anchor = ""] = trimmed.slice(1).split("#");
+	} else {
+		return null;
+	}
+	routePath = routePath.replace(/^\/+|\/+$/g, "");
+	if (!routePath) return null;
+	try {
+		anchor = decodeURIComponent(anchor);
+	} catch {
+		// keep the raw anchor
+	}
+	return { routePath, anchor };
+}
+
+function previewText(element, limit = 320) {
+	return (element?.textContent || "").replace(/\s+/g, " ").trim().slice(0, limit);
+}
+
+// Text of a heading's section: everything up to the next heading of the same
+// or a higher level, so a section keeps its subsections.
+function previewSectionText(heading, level) {
+	const parts = [];
+	for (let node = heading.nextElementSibling; node; node = node.nextElementSibling) {
+		const nextLevel = /^H([1-6])$/.test(node.tagName) ? Number(node.tagName[1]) : 0;
+		if (nextLevel && nextLevel <= level) break;
+		if (node.classList.contains("mermaid")) continue;
+		const text = previewText(node);
+		if (text) parts.push(text);
+		if (parts.join(" ").length > 300) break;
+	}
+	return parts.join(" ").slice(0, 300);
+}
+
+function previewFirstParagraph(body) {
+	const paragraph = [...body.querySelectorAll("p")].find(
+		(element) => previewText(element).length > 0,
+	);
+	return previewText(paragraph || body);
+}
+
+function buildLinkPreview(page, anchor) {
+	const body = new DOMParser().parseFromString(page.html, "text/html").body;
+	const headings = [...body.querySelectorAll("h1,h2,h3,h4,h5,h6")];
+	const target = anchor
+		? [...body.querySelectorAll("[id]")].find((element) => element.id === anchor)
+		: null;
+	const title =
+		previewText(headings.find((heading) => heading.tagName === "H1") || headings[0]) ||
+		page.title;
+	const path = `/${page.routePath}`;
+
+	if (!target) return { path, title, anchor: "", excerpt: previewFirstParagraph(body) };
+
+	const isHeading = /^H[1-6]$/.test(target.tagName);
+	const anchorText = previewText(target);
+	if (!isHeading) {
+		const block = target.closest("p,li,td,blockquote") || target;
+		return { path, title, anchor: anchorText, excerpt: previewText(block) };
+	}
+	return {
+		path,
+		title,
+		anchor: anchorText,
+		excerpt: previewSectionText(target, Number(target.tagName[1])),
+	};
+}
+
+async function fetchLinkPreviewPage(routePath) {
+	if (staticData) return getStaticPage(routePath).page || null;
+	const encoded = routePath.split("/").map(encodeURIComponent).join("/");
+	const response = await fetch(`/api/page/${encoded}`);
+	if (!response.ok) return null;
+	const data = await response.json();
+	return data.page || null;
+}
+
+function loadLinkPreview({ routePath, anchor }) {
+	const key = `${routePath}#${anchor}`;
+	if (!linkPreviewCache.has(key)) {
+		// Cached as a promise: hovering the same link twice must not refetch.
+		linkPreviewCache.set(
+			key,
+			fetchLinkPreviewPage(routePath)
+				.then((page) => (page ? buildLinkPreview(page, anchor) : null))
+				.catch(() => null),
+		);
+	}
+	return linkPreviewCache.get(key);
+}
+
+function getLinkPreviewCard() {
+	if (linkPreviewCard) return linkPreviewCard;
+	linkPreviewCard = document.createElement("div");
+	linkPreviewCard.className = "link-preview";
+	linkPreviewCard.hidden = true;
+	// The card repeats the link target; screen readers get it from the link.
+	linkPreviewCard.setAttribute("aria-hidden", "true");
+	document.body.appendChild(linkPreviewCard);
+	return linkPreviewCard;
+}
+
+function positionLinkPreview(card, link) {
+	const margin = 8;
+	const linkRect = link.getBoundingClientRect();
+	card.hidden = false;
+	card.style.left = "0px";
+	card.style.top = "0px";
+	const cardRect = card.getBoundingClientRect();
+	const left = Math.max(
+		margin,
+		Math.min(
+			linkRect.left + linkRect.width / 2 - cardRect.width / 2,
+			window.innerWidth - cardRect.width - margin,
+		),
+	);
+	let top = linkRect.bottom + margin;
+	if (top + cardRect.height > window.innerHeight - margin)
+		top = Math.max(margin, linkRect.top - cardRect.height - margin);
+	card.style.left = `${left}px`;
+	card.style.top = `${top}px`;
+}
+
+function renderLinkPreview(link, preview) {
+	const card = getLinkPreviewCard();
+	const rows = [
+		["link-preview-path", preview.path],
+		["link-preview-title", preview.title],
+		["link-preview-anchor", preview.anchor],
+		["link-preview-excerpt", preview.excerpt],
+	];
+	card.replaceChildren(
+		...rows
+			.filter(([, text]) => text)
+			.map(([className, text]) => {
+				const row = document.createElement("div");
+				row.className = className;
+				row.textContent = text;
+				return row;
+			}),
+	);
+	positionLinkPreview(card, link);
+}
+
+function hideLinkPreview() {
+	clearTimeout(linkPreviewTimer);
+	linkPreviewTimer = null;
+	linkPreviewTarget = null;
+	if (linkPreviewCard) linkPreviewCard.hidden = true;
+}
+
+async function showLinkPreview(link) {
+	const target = linkPreviewTargetFromHref(link.getAttribute("href") || "");
+	if (!target) return;
+	const preview = await loadLinkPreview(target);
+	// The pointer may have left the link while the page was loading.
+	if (!preview || linkPreviewTarget !== link) return;
+	renderLinkPreview(link, preview);
+}
+
+function initLinkPreview() {
+	document.addEventListener("mouseover", (event) => {
+		const link = event.target.closest?.("#page-content a[href]");
+		if (!link || link === linkPreviewTarget) return;
+		// Autolinked headings and link-free anchors are not preview targets.
+		if (link.closest("h1,h2,h3,h4,h5,h6")) return;
+		if (!linkPreviewTargetFromHref(link.getAttribute("href") || "")) return;
+		linkPreviewTarget = link;
+		clearTimeout(linkPreviewTimer);
+		linkPreviewTimer = setTimeout(() => {
+			linkPreviewTimer = null;
+			showLinkPreview(link).catch(() => {});
+		}, LINK_PREVIEW_DELAY_MS);
+	});
+
+	document.addEventListener("mouseout", (event) => {
+		const link = event.target.closest?.("#page-content a[href]");
+		if (!link || link !== linkPreviewTarget) return;
+		if (event.relatedTarget instanceof Node && link.contains(event.relatedTarget)) return;
+		hideLinkPreview();
+	});
+
+	document.addEventListener("click", hideLinkPreview, true);
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") hideLinkPreview();
+	});
+	window.addEventListener("scroll", hideLinkPreview, { passive: true });
+}
+
 function fuzzyDistance(a, b, maxDistance) {
 	if (Math.abs(a.length - b.length) > maxDistance) return maxDistance + 1;
 	let twoRowsAgo = null;
@@ -851,6 +1058,9 @@ function setupScrollSpy(entries) {
 	window.addEventListener("scroll", tocScrollHandler, { passive: true });
 	update();
 }
+
+// Optional: the docs folder may ship /elements.js to define custom elements used in MDX.
+import("/docs-assets/elements.js").catch(() => {});
 
 let mermaidModulePromise = null;
 let mermaidRenderCount = 0;
@@ -2056,6 +2266,7 @@ initNavigation();
 initSearch();
 initReview();
 initReload();
+initLinkPreview();
 // Images, diagrams and window resizes move blocks after the bars were drawn.
 new ResizeObserver(() => {
 	if (reviewState.enabled && state.page) drawReviewBars();

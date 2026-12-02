@@ -180,6 +180,39 @@ describe("static export", () => {
 		}
 	});
 
+	it("previews the page and anchor text when hovering a link", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nRead the [setup guide](guides/install.md#setup).\n",
+			"guides/install.md":
+				"# Install\n\nIntro line.\n\n## Setup\n\nRun `npm install` first.\n\n### Options\n\nExtra flags.\n\n## Troubleshooting\n\nNever shown.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			const link = page.locator('#page-content a[href="#/guides/install#setup"]');
+			await link.hover();
+			await page.waitForSelector(".link-preview:not([hidden])");
+
+			expect(await page.locator(".link-preview-title").textContent()).toBe("Install");
+			expect(await page.locator(".link-preview-anchor").textContent()).toBe("Setup");
+			// The section keeps its subsection but stops at the next h2.
+			expect(await page.locator(".link-preview-excerpt").textContent()).toContain("Options");
+			expect(await page.locator(".link-preview-excerpt").textContent()).not.toContain("Never shown");
+
+			await page.mouse.move(0, 0);
+			await page.waitForFunction(
+				() => (document.querySelector(".link-preview") as HTMLElement | null)?.hidden === true,
+			);
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("keeps highlighting when a page has an invalid mermaid diagram", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nPlain page.\n",

@@ -191,6 +191,41 @@
     scroll-margin-top: 8rem;
   }
 
+  /* Hover preview for cross-page links: page, anchor and the text behind it. */
+  .link-preview {
+    @apply fixed z-40 w-[22rem] max-w-[90vw] rounded-xl border p-3 text-left shadow-xl;
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
+    color: var(--app-fg);
+    pointer-events: none;
+  }
+
+  .link-preview[hidden] {
+    display: none;
+  }
+
+  .link-preview-path {
+    @apply text-[11px] leading-4;
+    color: var(--app-muted);
+    opacity: 0.8;
+  }
+
+  .link-preview-title {
+    @apply mt-0.5 text-sm font-semibold leading-5;
+    color: var(--app-fg);
+  }
+
+  .link-preview-anchor {
+    @apply mt-2 rounded-md px-2 py-1 text-xs leading-5 font-medium;
+    background-color: var(--app-code-bg);
+    color: var(--app-link);
+  }
+
+  .link-preview-excerpt {
+    @apply mt-2 text-xs leading-5;
+    color: var(--app-muted);
+  }
+
   .app-theme-select {
     @apply rounded-md border border-transparent bg-transparent px-2.5 py-1.5 text-sm text-slate-500 outline-none transition hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900 dark:focus:bg-slate-900;
   }

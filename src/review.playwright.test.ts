@@ -245,6 +245,8 @@ const answer = 42;
 		const browser = await chromium.launch();
 		try {
 			const page = await browser.newPage();
+			// Fixture writes must not trigger an auto-reload in the middle of the flow.
+			await page.addInitScript(() => localStorage.setItem("docs-renderer-reload-mode", "off"));
 			await page.route(
 				"https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs",
 				(route) => route.fulfill({
@@ -260,12 +262,12 @@ const answer = 42;
 			);
 			for (const kind of ["table", "image", "code", "mermaid"]) {
 				await page.locator(`[data-review-kind="${kind}"]`).click();
-				expect({
-					kind,
-					open: await page
-						.locator("#comment-dialog")
-						.evaluate((dialog) => (dialog as HTMLDialogElement).open),
-				}).toEqual({ kind, open: true });
+				// The dialog opens inside the click handler; a bare evaluate can
+				// read it before the browser has applied showModal().
+				await page.waitForFunction(
+					() => (document.getElementById("comment-dialog") as HTMLDialogElement | null)?.open === true,
+				);
+				expect(await page.locator("#comment-quote").textContent()).not.toBe("");
 				await page.locator("#comment-text").fill(`${kind} needs work`);
 				await page.locator("#comment-save").click();
 				await page.waitForFunction(
@@ -297,5 +299,5 @@ const answer = 42;
 			await browser.close();
 			await server.close();
 		}
-	});
+	}, 20_000);
 });
