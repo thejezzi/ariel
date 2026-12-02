@@ -290,3 +290,27 @@ describe("review mode", () => {
 		}
 	});
 });
+
+describe("startServer elements marker", () => {
+	it("marks the body only when the docs folder ships elements.js", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+
+		const server = await startServer({ docsDir: root, port: 0 });
+		try {
+			const html = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(html).toContain("<body>");
+			expect(html).not.toContain("data-elements");
+
+			await fs.writeFile(path.join(root, "elements.js"), "customElements.define('x-a', class extends HTMLElement {});");
+			const withElements = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(withElements).toContain('data-elements="on"');
+		} finally {
+			await server.close();
+		}
+	});
+});

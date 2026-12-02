@@ -1059,8 +1059,10 @@ function setupScrollSpy(entries) {
 	update();
 }
 
-// Optional: the docs folder may ship /elements.js to define custom elements used in MDX.
-import("/docs-assets/elements.js").catch(() => {});
+// Optional: the docs folder may ship elements.js to define custom elements used in
+// MDX. The server only marks the body when the file exists: requesting a missing
+// one logs a module MIME/404 error on every page load.
+if (document.body.dataset.elements) import("/docs-assets/elements.js").catch(() => {});
 
 let mermaidModulePromise = null;
 let mermaidRenderCount = 0;

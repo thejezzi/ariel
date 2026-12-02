@@ -492,10 +492,18 @@ export async function startServer(options: StartServerOptions) {
 	app.use("/docs-assets", express.static(options.docsDir));
 	if (options.review) app.use("/review-assets", express.static(reviewDir));
 	app.get(["/", "/{*splat}"], (_req, res) => {
-		const html = options.review
-			? clientIndexHtml.replace("<body>", '<body data-review="on">')
-			: clientIndexHtml;
-		res.type("html").send(html);
+		const hasElements = fs
+			.access(path.join(options.docsDir, "elements.js"))
+			.then(() => true, () => false);
+		hasElements.then((elements) => {
+			// data-elements: the client loads the optional elements.js only when it exists.
+			const attributes = [
+				options.review ? 'data-review="on"' : "",
+				elements ? 'data-elements="on"' : "",
+			].filter(Boolean);
+			const openTag = attributes.length ? `<body ${attributes.join(" ")}>` : "<body>";
+			res.type("html").send(clientIndexHtml.replace("<body>", openTag));
+		});
 	});
 
 	app.use(
