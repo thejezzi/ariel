@@ -97,9 +97,10 @@ async function launchLoginBrowser(
 	name: string,
 	override?: string,
 ) {
+	const preferred = await defaultBrowser();
 	const candidates: Array<BrowserSpec | null> = [
 		override ? browserSpecForId(override) : null,
-		await defaultBrowser(),
+		preferred,
 		{ engine: "chromium", channel: "chrome" },
 		{ engine: "chromium" },
 	];
@@ -114,6 +115,9 @@ async function launchLoginBrowser(
 			return await engine.launch({ headless: false, ...(spec.channel ? { channel: spec.channel } : {}) });
 		} catch (error) {
 			lastError = error instanceof Error ? error.message.split("\n")[0] : String(error);
+			// Otherwise a missing Playwright build silently switches to a different browser.
+			if (spec === preferred)
+				console.error(`ariel: Standardbrowser nicht startbar, weiche aus — ${lastError}`);
 		}
 	}
 	throw new QueryError(
