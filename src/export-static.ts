@@ -112,12 +112,7 @@ export async function exportStatic(
 
 	const annotated = inlinedPages.map((page) => annotateBrokenLinks(page, inlinedPages));
 	// Source paths point at the authoring machine; they carry no meaning offline.
-	const exportPages = annotated.map(({ sourcePath: _sourcePath, routePath, title, html, tableOfContents }) => ({
-		routePath,
-		title,
-		html,
-		tableOfContents,
-	}));
+	const exportPages = annotated.map(({ sourcePath: _sourcePath, ...page }) => page);
 	const exportSite: SiteData = {
 		docsDir: "",
 		startPage: site.startPage,

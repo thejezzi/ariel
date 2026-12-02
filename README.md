@@ -150,6 +150,7 @@ npm run dev
 - Directories become sidebar sections
 - Add a `.order` file in any directory to control file/folder order
 - Frontmatter `title` overrides the generated page title
+- Frontmatter `previous` / `next` override the automatic Previous/Next nav (`false` removes a button)
 - Internal links to missing pages or missing heading anchors are marked inline
 - GitHub-style admonitions are supported
 

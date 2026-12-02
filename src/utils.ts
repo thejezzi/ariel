@@ -135,6 +135,23 @@ export function normalizeDocHref(
 	return href;
 }
 
+// Frontmatter nav links ("next: guides/install.md" or "next: guides/install")
+// resolve like doc links, but a bare route without extension also works.
+export function normalizeRouteRef(
+	reference: string,
+	currentRoutePath: string,
+): string {
+	const trimmed = reference.trim();
+	if (!trimmed || NON_DOC_SCHEME_RE.test(trimmed) || trimmed.startsWith("//"))
+		return trimmed;
+	const [pathPart, hash = ""] = trimmed.split("#");
+	const resolved = resolveRouteRelativePath(
+		pathPart.replace(/\.(md|mdx)$/i, ""),
+		currentRoutePath,
+	);
+	return `${routeFromRelativePath(resolved)}${hash ? `#${hash}` : ""}`;
+}
+
 export function normalizeAssetSrc(
 	src: string,
 	currentRoutePath: string,

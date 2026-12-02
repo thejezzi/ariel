@@ -140,4 +140,35 @@ describe('renderDocument', () => {
     expect(page.html).toContain('Body');
     expect(page.html).not.toContain('Custom Title');
   });
+
+  it('reads previous and next from frontmatter as routes', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'guides', 'install.md');
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, '---\nprevious: intro.md\nnext: ../reference/cli\n---\n\n# Install\n');
+
+    const page = await renderDocument(file, 'guides/install');
+
+    expect(page.nav).toEqual({ previous: 'guides/intro', next: 'reference/cli' });
+  });
+
+  it('drops a nav button for false and keeps the other side automatic', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '---\nnext: false\n---\n\n# Home\n');
+
+    const page = await renderDocument(file, 'README');
+
+    expect(page.nav).toEqual({ previous: undefined, next: null });
+  });
+
+  it('leaves nav undefined without frontmatter keys', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '---\ntitle: Home\n---\n\nBody\n');
+
+    const page = await renderDocument(file, 'README');
+
+    expect(page.nav).toBeUndefined();
+  });
 });

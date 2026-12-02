@@ -608,6 +608,21 @@ function flattenPages(nodes) {
 	);
 }
 
+// The nav override from the page's own frontmatter ("previous"/"next"): a
+// route, or null for "no button". Titles come from the tree when the route
+// exists there, otherwise from the last path segment.
+function navOverrideTarget(pages, routePath) {
+	const node = pages.find((page) => page.routePath === routePath);
+	if (node) return node;
+	const name = routePath.split("/").pop() || routePath;
+	return {
+		routePath,
+		title: name
+			.replace(/[-_]+/g, " ")
+			.replace(/\b\w/g, (char) => char.toUpperCase()),
+	};
+}
+
 function renderPageNav(routePath) {
 	const root = document.getElementById("page-nav");
 	root.innerHTML = "";
@@ -615,20 +630,31 @@ function renderPageNav(routePath) {
 	const index = pages.findIndex((page) => page.routePath === routePath);
 	if (index < 0) return;
 
-	for (const [node, label, className] of [
-		[pages[index - 1], "Previous", "page-nav-prev"],
-		[pages[index + 1], "Next", "page-nav-next"],
+	const overrides = state.page?.nav || {};
+	for (const [side, node, label, className] of [
+		["previous", pages[index - 1], "Previous", "page-nav-prev"],
+		["next", pages[index + 1], "Next", "page-nav-next"],
 	]) {
-		if (!node) continue;
+		// A key present in the frontmatter wins over the tree neighbor; null
+		// means "no button on this side".
+		const override = overrides[side];
+		const target =
+			override === undefined
+				? node
+				: override === null
+					? undefined
+					: navOverrideTarget(pages, override);
+		if (!target) continue;
+
 		const a = document.createElement("a");
 		a.className = `page-nav-link ${className}`;
-		a.href = routeHref(node.routePath);
+		a.href = routeHref(target.routePath);
 		a.innerHTML = '<span class="page-nav-label"></span><span class="page-nav-title"></span>';
 		a.firstChild.textContent = label;
-		a.lastChild.textContent = node.title;
+		a.lastChild.textContent = target.title;
 		a.addEventListener("click", (event) => {
 			event.preventDefault();
-			navigate(node.routePath);
+			navigate(target.routePath);
 		});
 		root.appendChild(a);
 	}

@@ -14,7 +14,7 @@ import rehypePrettyCode from 'rehype-pretty-code';
 import rehypeRaw from 'rehype-raw';
 import { PageData } from './types.js';
 import { extractTableOfContents } from './toc.js';
-import { normalizeAssetSrc, normalizeDocHref, titleFromName } from './utils.js';
+import { normalizeAssetSrc, normalizeDocHref, normalizeRouteRef, titleFromName } from './utils.js';
 
 // Turns ```mermaid fences into <pre class="mermaid"> without leaving markdown,
 // so the node keeps its source position (used for review line anchors).
@@ -217,6 +217,15 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
   const Content = runtime.default;
   const html = stripImagePreloads(rewriteAssetSources(rewriteDocLinks(renderToStaticMarkup(React.createElement(Content)), routePath), routePath));
   const title = typeof data.title === 'string' ? data.title : titleFromName(path.basename(filePath));
+  // "next: false" (or a blank value) drops that button; any string is a route,
+  // resolved relative to the current page like a doc link.
+  const navValue = (value: unknown): string | null | undefined => {
+    if (value === undefined) return undefined;
+    if (value === null || value === false) return null;
+    if (typeof value !== 'string' || !value.trim() || /^(false|none)$/i.test(value.trim())) return null;
+    return normalizeRouteRef(value, routePath);
+  };
+  const nav = { previous: navValue(data.previous), next: navValue(data.next) };
 
   return {
     title,
@@ -225,5 +234,6 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
     html,
     tableOfContents: extractTableOfContents(html),
     anchorIds: extractAnchorIds(html),
+    nav: nav.previous === undefined && nav.next === undefined ? undefined : nav,
   };
 }

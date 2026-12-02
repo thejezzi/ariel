@@ -192,4 +192,34 @@ describe("static export", () => {
 			await browser.close();
 		}
 	});
+
+	it("uses previous and next from frontmatter for the page nav", async () => {
+		await writeDocs({
+			"README.md": "---\nnext: guides/advanced.md\n---\n\n# Home\n",
+			"guides/install.md": "# Install\n",
+			"guides/advanced.md": "---\nprevious: false\n---\n\n# Advanced\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			// README's automatic next page would be guides/install; frontmatter wins.
+			expect(await page.locator("#page-nav .page-nav-next .page-nav-title").textContent()).toBe("Advanced");
+			expect(await page.locator("#page-nav .page-nav-next").getAttribute("href")).toBe("#/guides/advanced");
+			expect(await page.locator("#page-nav .page-nav-prev").count()).toBe(0);
+
+			await page.locator("#page-nav .page-nav-next").click();
+			await page.waitForFunction(
+				() => document.querySelector("#page-content h1")?.textContent === "Advanced",
+			);
+			// previous: false removes the button; next stays automatic (none, it is last).
+			expect(await page.locator("#page-nav .page-nav-prev").count()).toBe(0);
+		} finally {
+			await browser.close();
+		}
+	});
 });
