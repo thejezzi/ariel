@@ -213,3 +213,29 @@ docs-renderer my/project/with/docs --port 3232
 - path resolution is based on the caller directory (`INIT_CWD`), so `npx` from GitHub/local packages uses your working directory, not the temporary install directory
 - if the requested port is already busy, the CLI automatically switches to a free port instead of failing or accidentally talking to another already-running instance
 - published/git-installed package contents are limited to the files needed to run the CLI
+
+## Queries against other services (optional)
+
+A docs folder can ship `ariel.queries.json`. Pages ask ariel for a named query, ariel runs it
+server-side (no CORS) and returns the JSON. Pages never pass a URL, so this is not an open proxy.
+Only localhost browsers may use it. Run with `playwright` installed if a service needs a login.
+
+```json
+{
+  "services": {
+    "api": { "url": "https://api.example", "auth": { "env": "API_TOKEN" } },
+    "web": { "url": "https://web.example", "session": true, "loginPathPrefix": "/sso", "headers": { "x-foo": "1" } }
+  },
+  "queries": {
+    "errors": { "service": "api", "method": "POST", "path": "/search",
+      "body": { "q": "supplier:${va}" }, "params": { "va": "[A-Z]{3}" } }
+  }
+}
+```
+
+- `GET /api/query/<name>?va=COR` runs the query. Parameters must match their regex completely.
+- `auth.env` names an environment variable holding the token (never stored in the repo).
+- `session: true` services redirect to a login. `POST /api/login/<service>` opens a browser window,
+  and the cookies stay in memory. `loginPathPrefix` marks paths that still belong to the login flow.
+- If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
+  Use it to register custom elements for MDX pages.

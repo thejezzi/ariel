@@ -18,7 +18,7 @@ import {
 	toPosixRelative,
 } from "./review.js";
 import { annotateBrokenLinks } from "./links.js";
-import { QueryError, runQuery } from "./queries.js";
+import { QueryError, loginService, runQuery } from "./queries.js";
 
 export interface StartServerOptions {
 	docsDir: string;
@@ -462,16 +462,35 @@ export async function startServer(options: StartServerOptions) {
 		);
 	}
 
+	// Tokens and sessions live on this machine, so only local browsers may use them.
+	const isLocal = (req: express.Request) =>
+		/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress ?? "");
+	const queryFailure = (res: express.Response, error: unknown) => {
+		const known = error instanceof QueryError;
+		res.status(known ? error.status : 500).json({
+			error: error instanceof Error ? error.message : "Unknown error",
+			code: known ? error.code : undefined,
+		});
+	};
+
 	app.get("/api/query/:name", async (req, res) => {
-		// Tokens live on this machine, so only local browsers may use them.
-		const addr = req.socket.remoteAddress ?? "";
-		if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(addr))
-			return void res.status(403).json({ error: "Nur lokal erlaubt" });
+		if (!isLocal(req)) return void res.status(403).json({ error: "Nur lokal erlaubt" });
 		try {
 			res.json(await runQuery(options.docsDir, req.params.name, req.query));
 		} catch (error) {
-			const status = error instanceof QueryError ? error.status : 500;
-			res.status(status).json({ error: error instanceof Error ? error.message : "Unknown error" });
+			queryFailure(res, error);
+		}
+	});
+
+	app.post("/api/login/:service", async (req, res) => {
+		// Cross-site pages must not be able to pop up a login window.
+		if (!isLocal(req) || req.headers["sec-fetch-site"] === "cross-site")
+			return void res.status(403).json({ error: "Nur lokal erlaubt" });
+		try {
+			await loginService(options.docsDir, req.params.service);
+			res.json({ ok: true });
+		} catch (error) {
+			queryFailure(res, error);
 		}
 	});
 
