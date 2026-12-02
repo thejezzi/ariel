@@ -110,8 +110,9 @@
     @apply min-h-screen;
   }
 
+  /* px-3 lines the footer labels up with the sidebar links above them. */
   .app-theme-label {
-    @apply flex items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400;
+    @apply flex items-center justify-between gap-3 rounded-md px-3 py-0.5 text-sm text-slate-500 dark:text-slate-400;
   }
 
   .search-trigger {
@@ -191,7 +192,7 @@
   }
 
   .app-theme-select {
-    @apply rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-slate-500 outline-none transition hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900 dark:focus:bg-slate-900;
+    @apply rounded-md border border-transparent bg-transparent px-2.5 py-1.5 text-sm text-slate-500 outline-none transition hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-900 dark:focus:bg-slate-900;
   }
 
   .theme-dracula .app-theme-select {@apply text-[#f8f8f2] hover:bg-[#343746] focus:bg-[#343746];}
@@ -217,7 +218,7 @@
   .theme-sublime .app-sidebar {@apply border-[#3e3d32] lg:border-r-[#3e3d32];}
 
   .app-sidebar-footer {
-    @apply mt-8 border-t border-slate-200 pt-4 dark:border-slate-800 lg:mt-4 lg:shrink-0;
+    @apply mt-8 flex flex-col gap-1 border-t border-slate-200 pt-4 dark:border-slate-800 lg:mt-4 lg:shrink-0;
   }
 
   .theme-dracula .app-sidebar-footer {@apply border-[#44475a];}
@@ -984,6 +985,15 @@
 @layer components {
   .review-actions {
     @apply block;
+  }
+
+  /* The footer rows are stacked label/control pairs; keep them off each other. */
+  .review-controls {
+    @apply flex flex-col gap-1;
+  }
+
+  .review-actions:not([hidden]) {
+    @apply flex flex-col gap-1;
   }
 
   .review-actions[hidden],
