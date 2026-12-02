@@ -18,6 +18,7 @@ import {
 	toPosixRelative,
 } from "./review.js";
 import { annotateBrokenLinks } from "./links.js";
+import { QueryError, runQuery } from "./queries.js";
 
 export interface StartServerOptions {
 	docsDir: string;
@@ -460,6 +461,19 @@ export async function startServer(options: StartServerOptions) {
 			},
 		);
 	}
+
+	app.get("/api/query/:name", async (req, res) => {
+		// Tokens live on this machine, so only local browsers may use them.
+		const addr = req.socket.remoteAddress ?? "";
+		if (!/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(addr))
+			return void res.status(403).json({ error: "Nur lokal erlaubt" });
+		try {
+			res.json(await runQuery(options.docsDir, req.params.name, req.query));
+		} catch (error) {
+			const status = error instanceof QueryError ? error.status : 500;
+			res.status(status).json({ error: error instanceof Error ? error.message : "Unknown error" });
+		}
+	});
 
 	app.get("/api/reload", (req, res) => {
 		res.setHeader("Content-Type", "text/event-stream");
