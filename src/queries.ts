@@ -48,7 +48,10 @@ export async function loginService(docsDir: string, name: string) {
 	try { ({ chromium } = await import("playwright")); }
 	catch { throw new QueryError(501, "playwright ist nicht installiert (npm i playwright)"); }
 	const host = new URL(service.url).host;
-	const browser = await chromium.launch({ headless: false });
+	// Prefer the installed Chrome so no browser download is needed. Fall back to Playwright's own.
+	const browser = await chromium.launch({ headless: false, channel: "chrome" })
+		.catch(() => chromium.launch({ headless: false }))
+		.catch((error: Error) => { throw new QueryError(501, `Kein Browser startbar (Chrome installieren oder 'npx playwright install'): ${error.message.split("\n")[0]}`); });
 	try {
 		const page = await (await browser.newContext()).newPage();
 		await page.goto(service.url);
