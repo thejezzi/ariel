@@ -406,6 +406,36 @@ function findFuzzyMatch(text, query) {
 	return best;
 }
 
+// fzf-style: every query character appears in order, gaps allowed, so an
+// abbreviation such as "DasgutTit" finds "Das ist ein guter Title". Spaces in the
+// query are ignored, since they are usually just typing rhythm.
+function findSubsequence(text, query) {
+	const q = query.toLowerCase().replace(/\s+/g, "");
+	if (q.length < 3) return null;
+	const lower = text.toLowerCase();
+	const indices = [];
+	let cursor = 0;
+	let wordStarts = 0;
+	let consecutive = 0;
+	for (const char of q) {
+		const found = lower.indexOf(char, cursor);
+		if (found === -1) return null;
+		if (found === 0 || !/[\p{L}\p{N}]/u.test(lower[found - 1])) wordStarts++;
+		if (indices.length && found === cursor) consecutive++;
+		indices.push(found);
+		cursor = found + 1;
+	}
+	// Matches that start words and keep runs together rank above scattered ones.
+	const raw = (wordStarts * 2 + consecutive * 1.5) / (q.length * 2);
+	const spread = (lower.length - q.length) / 2000;
+	return { indices, quality: Math.max(0.05, Math.min(1, raw - spread)) };
+}
+
+function subsequenceScore(text, query, weight) {
+	const match = findSubsequence(text, query);
+	return match ? Math.max(1, Math.round(weight * match.quality)) : 0;
+}
+
 function highlightText(text, query) {
 	if (!query) return escapeHtml(text);
 	const escapedQuery = escapeRegExp(query);
@@ -415,10 +445,22 @@ function highlightText(text, query) {
 			'<mark class="search-highlight">$1</mark>',
 		);
 	}
-	const match = findFuzzyMatch(text, query);
+	const fuzzyMatch = findFuzzyMatch(text, query);
+	if (fuzzyMatch) {
+		const end = fuzzyMatch.index + fuzzyMatch.length;
+		return `${escapeHtml(text.slice(0, fuzzyMatch.index))}<mark class="search-highlight">${escapeHtml(text.slice(fuzzyMatch.index, end))}</mark>${escapeHtml(text.slice(end))}`;
+	}
+	const match = findSubsequence(text, query);
 	if (!match) return escapeHtml(text);
-	const end = match.index + match.length;
-	return `${escapeHtml(text.slice(0, match.index))}<mark class="search-highlight">${escapeHtml(text.slice(match.index, end))}</mark>${escapeHtml(text.slice(end))}`;
+	// Abbreviation matches mark each character, which is what explains the hit.
+	let html = "";
+	let last = 0;
+	for (const index of match.indices) {
+		html += escapeHtml(text.slice(last, index));
+		html += `<mark class="search-highlight">${escapeHtml(text[index])}</mark>`;
+		last = index + 1;
+	}
+	return html + escapeHtml(text.slice(last));
 }
 
 function buildSearchSnippet(doc, query) {
@@ -426,8 +468,12 @@ function buildSearchSnippet(doc, query) {
 	const lowerQuery = query.toLowerCase();
 	const exactIndex = lowerBody.indexOf(lowerQuery);
 	const fuzzyMatch = exactIndex === -1 ? findFuzzyMatch(doc.bodyText, query) : null;
-	if (exactIndex === -1 && !fuzzyMatch) return doc.bodyText.slice(0, 160);
-	const index = exactIndex === -1 ? fuzzyMatch.index : exactIndex;
+	const subsequence =
+		exactIndex === -1 && !fuzzyMatch ? findSubsequence(doc.bodyText, query) : null;
+	if (exactIndex === -1 && !fuzzyMatch && !subsequence)
+		return doc.bodyText.slice(0, 160);
+	const index =
+		exactIndex !== -1 ? exactIndex : (fuzzyMatch?.index ?? subsequence.indices[0]);
 	const matchLength = fuzzyMatch ? fuzzyMatch.length : query.length;
 	const start = Math.max(0, index - 50);
 	const end = Math.min(doc.bodyText.length, index + matchLength + 90);
@@ -456,11 +502,26 @@ function scoreSearchDoc(doc, query) {
 	let headingScore = 0;
 	for (const heading of doc.headings)
 		headingScore = Math.max(headingScore, fuzzyScore(heading, q, 7));
-	return Math.max(
+	const fuzzy = Math.max(
 		fuzzyScore(doc.title, q, 9),
 		fuzzyScore(doc.routePath, q, 5),
 		headingScore,
 		fuzzyScore(doc.bodyText, q, 3),
+	);
+	if (fuzzy) return fuzzy;
+
+	// Body text is left out on purpose: in a long page almost any query is a
+	// subsequence, which would bury the real hits in noise.
+	let headingAbbreviation = 0;
+	for (const heading of doc.headings)
+		headingAbbreviation = Math.max(
+			headingAbbreviation,
+			subsequenceScore(heading, query, 8),
+		);
+	return Math.max(
+		subsequenceScore(doc.title, query, 9),
+		subsequenceScore(doc.routePath, query, 5),
+		headingAbbreviation,
 	);
 }
 
@@ -475,7 +536,8 @@ function findSearchTarget(doc, query) {
 		if (match && (!fuzzyHeading || match.distance < fuzzyHeading.distance))
 			fuzzyHeading = { entry, distance: match.distance };
 	}
-	const heading = exactHeading || fuzzyHeading?.entry;
+	const abbreviationHeading = entries.find((entry) => findSubsequence(entry.text, query));
+	const heading = exactHeading || fuzzyHeading?.entry || abbreviationHeading;
 	return heading ? `${doc.routePath}#${heading.id}` : doc.routePath;
 }
 

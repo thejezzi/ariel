@@ -180,6 +180,42 @@ describe("static export", () => {
 		}
 	});
 
+	it("finds a page by an abbreviation of its title", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nIntro text.\n",
+			"guides/title.md":
+				"---\ntitle: Das ist ein guter Title\n---\n\n# Das ist ein guter Title\n\nBody.\n",
+			"guides/other.md": "# Something else\n\nNothing to see.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			await page.keyboard.press("/");
+			await page.fill("#search-input", "DasgutTit");
+			await page.waitForFunction(
+				() => document.querySelectorAll(".search-result").length > 0,
+			);
+			expect(await page.locator(".search-result-title").first().textContent()).toBe(
+				"Das ist ein guter Title",
+			);
+			// The matched characters are marked so the hit is explainable.
+			expect(
+				await page.locator(".search-result-title mark").first().count(),
+			).toBeGreaterThan(0);
+			await page.locator(".search-result").first().click();
+			await page.waitForFunction(
+				() => document.querySelector("#page-content h1")?.textContent === "Das ist ein guter Title",
+			);
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("previews the page and anchor text when hovering a link", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nRead the [setup guide](guides/install.md#setup).\n",
