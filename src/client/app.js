@@ -314,7 +314,9 @@ function clearSearchHighlights() {
 	setSearchHighlightButtonVisible(false);
 }
 
-function highlightSearchMatches() {
+// focusInitial jumps to the first match. Callers decide: a static export always
+// has a route in location.hash, so "#/route" is not a sign of an in-page anchor.
+function highlightSearchMatches(focusInitial = true) {
 	const query = state.activeSearchQuery?.trim();
 	if (!query) return;
 
@@ -361,7 +363,7 @@ function highlightSearchMatches() {
 	}
 
 	const marks = [...content.querySelectorAll("mark.search-highlight-body")];
-	if (marks.length && !location.hash)
+	if (marks.length && focusInitial)
 		focusSearchMatch(Math.min(state.searchMatchIndex, marks.length - 1));
 	else if (marks.length) updateSearchHighlightCount(marks.length);
 	else state.searchMatchIndex = 0;
@@ -759,7 +761,13 @@ async function renderMermaid() {
 		theme: isDarkLikeTheme(currentTheme) ? "dark" : "default",
 		securityLevel: "loose",
 	});
-	await mermaid.run({ nodes: blocks });
+	// Per block: one invalid diagram used to reject the whole batch and abort
+	// navigate(), which also skipped search highlighting and the scroll.
+	for (const block of blocks) {
+		await mermaid.run({ nodes: [block] }).catch((error) => {
+			console.error("Mermaid could not render a diagram:", error);
+		});
+	}
 }
 
 function ensureMermaidDialog() {
@@ -1859,7 +1867,8 @@ async function navigate(routePath, push = true) {
 	if (staticData) prepareStaticContent();
 	await renderMermaid();
 	if (!scrollToHash(hash ? `#${hash}` : "")) window.scrollTo(0, 0);
-	highlightSearchMatches();
+	// An explicit in-page anchor wins over jumping to the first search match.
+	highlightSearchMatches(!hash);
 
 	setPageProcessingToast(true);
 	if (staticData) {

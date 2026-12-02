@@ -108,4 +108,88 @@ describe("static export", () => {
 		expect(html).toContain("Visible body.");
 		expect(html).not.toContain("Secret drafting notes.");
 	});
+
+	it("highlights the first search match and shows the match navigator", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nIntro text.\n",
+			"guides/install.md":
+				"# Install\n\nFirst widget mention.\n\n## Details\n\nAnother widget mention here.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			await page.keyboard.press("/");
+			await page.waitForSelector("#search-overlay:not([hidden])");
+			await page.fill("#search-input", "widget");
+			await page.waitForFunction(
+				() => document.querySelectorAll(".search-result").length > 0,
+			);
+			await page.locator(".search-result").first().click();
+
+			await page.waitForFunction(
+				() => document.querySelectorAll("mark.search-highlight-body").length === 2,
+			);
+			// The static export always has "#/route" in the hash, which must not
+			// be mistaken for an in-page anchor that skips the initial jump.
+			expect(await page.locator("mark.search-highlight-current").count()).toBe(1);
+			expect(await page.locator("#search-highlight-controls").isVisible()).toBe(true);
+			expect(await page.locator("#search-highlight-count").textContent()).toBe("1/2");
+			expect(
+				await page.locator("mark.search-highlight-current").evaluate((mark) => {
+					const rect = mark.getBoundingClientRect();
+					return rect.top >= 0 && rect.bottom <= window.innerHeight;
+				}),
+			).toBe(true);
+		} finally {
+			await browser.close();
+		}
+	});
+
+	it("keeps highlighting when a page has an invalid mermaid diagram", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nPlain page.\n",
+			"broken.md": "# Broken\n\nWidget body text.\n\n```mermaid\nnot valid mermaid at all !!!\n```\n",
+		});
+		// Same contract as the real build: run() rejects on a bad diagram, and
+		// the export must not let one diagram abort the rest of navigate().
+		const outputFile = path.join(root, "out", "docs.html");
+		await exportStatic({
+			docsDir: root,
+			outputFile,
+			mermaid: `window.mermaid = {
+				initialize() {},
+				run({ nodes }) {
+					if (nodes[0].textContent.includes("not valid")) return Promise.reject(new Error("UnknownDiagramError"));
+					return Promise.resolve();
+				},
+			};`,
+		});
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}#/broken`);
+			await page.waitForSelector("#page-content h1");
+
+			await page.keyboard.press("/");
+			await page.waitForSelector("#search-overlay:not([hidden])");
+			await page.fill("#search-input", "widget");
+			await page.waitForFunction(
+				() => document.querySelectorAll(".search-result").length > 0,
+			);
+			await page.locator(".search-result").first().click();
+
+			await page.waitForFunction(
+				() => document.querySelectorAll("mark.search-highlight-body").length > 0,
+			);
+			expect(await page.locator("#search-highlight-controls").isVisible()).toBe(true);
+		} finally {
+			await browser.close();
+		}
+	});
 });
