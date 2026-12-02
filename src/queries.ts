@@ -1,14 +1,27 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
 
 // Named, read-only queries against other services, run server-side so the browser
 // needs no CORS. Config: <docsDir>/ariel.queries.json (see README). Pages only pass a
 // query name plus parameters, never a URL, so this is not an open proxy.
 export const QUERIES_FILE = "ariel.queries.json";
 
+// Login window: the user's own default browser when its engine is scriptable.
+interface BrowserSpec {
+	engine: "chromium" | "firefox";
+	channel?: "chrome" | "msedge" | "brave";
+}
+
 interface Service {
 	url: string;
 	auth?: { env: string; header?: string; prefix?: string };
+	// Overrides the detected default browser, e.g. "chrome", "msedge", "brave", "firefox".
+	browser?: string;
 	// Behind a login redirect : cookies come from loginService() and live in memory only.
 	session?: boolean;
 	// Login counts as done once the browser is back on the service host. Paths with this prefix
@@ -39,19 +52,86 @@ async function loadConfig(docsDir: string): Promise<Config> {
 	}
 }
 
+// macOS bundle ids and Linux .desktop names both contain the vendor name, so one
+// matcher covers both. Safari and Chromium forks without a Playwright channel have
+// no scriptable equivalent and fall through to the next candidate.
+export function browserSpecForId(id: string): BrowserSpec | null {
+	const key = id.toLowerCase();
+	if (/safari|webkit|vivaldi|opera|arc|orion/.test(key)) return null;
+	if (/firefox|zen|librewolf|waterfox|floorp/.test(key)) return { engine: "firefox" };
+	if (/msedge|\bedg/.test(key)) return { engine: "chromium", channel: "msedge" };
+	if (/brave/.test(key)) return { engine: "chromium", channel: "brave" };
+	if (/chrom/.test(key)) return { engine: "chromium", channel: "chrome" };
+	return null;
+}
+
+// The browser the person running ariel has configured. Best effort: an unreadable
+// setting only costs the preference, not the login.
+async function defaultBrowser(): Promise<BrowserSpec | null> {
+	try {
+		if (process.platform === "darwin") {
+			const plist = path.join(
+				os.homedir(),
+				"Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist",
+			);
+			const { stdout } = await run("plutil", ["-convert", "json", "-o", "-", plist]);
+			const handlers = JSON.parse(stdout).LSHandlers ?? [];
+			const entry = handlers.find(
+				(h: { LSHandlerURLScheme?: string; LSHandlerRoleAll?: string }) =>
+					h.LSHandlerURLScheme === "http" && h.LSHandlerRoleAll,
+			);
+			return entry ? browserSpecForId(entry.LSHandlerRoleAll) : null;
+		}
+		if (process.platform === "linux") {
+			const { stdout } = await run("xdg-settings", ["get", "default-web-browser"]);
+			return browserSpecForId(stdout);
+		}
+	} catch {
+		// no default browser readable
+	}
+	return null;
+}
+
+async function launchLoginBrowser(
+	playwright: typeof import("playwright"),
+	name: string,
+	override?: string,
+) {
+	const candidates: Array<BrowserSpec | null> = [
+		override ? browserSpecForId(override) : null,
+		await defaultBrowser(),
+		{ engine: "chromium", channel: "chrome" },
+		{ engine: "chromium" },
+	];
+	const tried = new Set<string>();
+	let lastError = "";
+	for (const spec of candidates) {
+		const key = `${spec?.engine}:${spec?.channel ?? ""}`;
+		if (!spec || tried.has(key)) continue;
+		tried.add(key);
+		try {
+			const engine = spec.engine === "firefox" ? playwright.firefox : playwright.chromium;
+			return await engine.launch({ headless: false, ...(spec.channel ? { channel: spec.channel } : {}) });
+		} catch (error) {
+			lastError = error instanceof Error ? error.message.split("\n")[0] : String(error);
+		}
+	}
+	throw new QueryError(
+		501,
+		`Kein Browser startbar (${name}): ${lastError}. 'npx playwright install' oder "browser" in der Konfiguration setzen.`,
+	);
+}
+
 // Opens a visible browser at the service, lets the user log in and keeps the cookies.
 export async function loginService(docsDir: string, name: string) {
 	const { services = {} } = await loadConfig(docsDir);
 	const service = Object.hasOwn(services, name) ? services[name] : undefined;
 	if (!service?.session) throw new QueryError(400, `${name} nutzt keinen Login`);
-	let chromium;
-	try { ({ chromium } = await import("playwright")); }
+	let playwright: typeof import("playwright");
+	try { playwright = await import("playwright"); }
 	catch { throw new QueryError(501, "playwright ist nicht installiert (npm i playwright)"); }
 	const host = new URL(service.url).host;
-	// Prefer the installed Chrome so no browser download is needed. Fall back to Playwright's own.
-	const browser = await chromium.launch({ headless: false, channel: "chrome" })
-		.catch(() => chromium.launch({ headless: false }))
-		.catch((error: Error) => { throw new QueryError(501, `Kein Browser startbar (Chrome installieren oder 'npx playwright install'): ${error.message.split("\n")[0]}`); });
+	const browser = await launchLoginBrowser(playwright, name, service.browser);
 	try {
 		const page = await (await browser.newContext()).newPage();
 		await page.goto(service.url);

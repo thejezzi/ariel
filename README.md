@@ -237,5 +237,8 @@ Only localhost browsers may use it. Run with `playwright` installed if a service
 - `auth.env` names an environment variable holding the token (never stored in the repo).
 - `session: true` services redirect to a login. `POST /api/login/<service>` opens a browser window,
   and the cookies stay in memory. `loginPathPrefix` marks paths that still belong to the login flow.
+- The login window uses the default browser of whoever runs ariel, as far as its engine is
+  scriptable: Chrome, Edge, Brave and Firefox work, Safari and Chromium forks such as Vivaldi or
+  Arc fall back to Chrome. `"browser": "firefox"` on a service picks one explicitly.
 - If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
   Use it to register custom elements for MDX pages.
