@@ -13,7 +13,8 @@ Local documentation renderer for a simple `docs/` folder.
 - Start page resolved from the highest-level `README.md`
 - Local full-text search with keyboard shortcuts and in-page match navigation
 - Static HTML export for offline reading (`docs-renderer render`)
-- Live reload with Auto / On click / Off modes, keeping your scroll position across reloads
+- Settings menu for review mode, live reload, page width and theme
+- Live updates behind `--watcher`: a save swaps the page in place, keeping your scroll position
 - GitHub-style admonitions such as `> [!NOTE]`
 - Broken internal link warnings with inline indicators
 - CLI starts a local webserver and opens the browser
@@ -74,14 +75,37 @@ node dist/cli.js render docs.html --exclude drafts
 - The sidebar, search index and static export all follow the same list. If the
   start page is excluded, the next page becomes the start page.
 
+## Settings
+
+The sidebar footer has a **Settings** button (`⌘,`) that holds every control:
+
+- **Review mode** — off by default. Switching it on enables commenting on selected
+  text, tables, images, code blocks and diagrams, plus the overview and the
+  markdown export. The choice is stored under `docs-renderer-review-mode`.
+- **Live reload** — Auto / On click / Off; see below. Hidden without `--watcher`.
+- **Width** — Compact keeps the reading column, Expanded drops the width caps so
+  the text grows up to the "On this page" column. Stored under `docs-renderer-width`.
+- **Theme** — System, Light, Dark, Dracula, Tokyo Night, Catppuccin, Sublime.
+
 ## Live reload
 
-The sidebar footer has a **Live reload** selector with three modes:
+Watching is opt-in:
 
-- **Auto** — the browser reloads as soon as a watched file changes and restores
-  your scroll position, so a save keeps you where you were reading.
-- **On click** — changes show a "Docs changed — click to reload" banner instead
-  of reloading; clicking it reloads (and restores the scroll position).
+```bash
+node dist/cli.js docs --watcher
+```
+
+Without the flag nothing is watched and the Live reload row is gone. Watching a
+large docs folder costs file descriptors and wakes up on every save, so it is not
+on by default.
+
+With the flag there are three modes:
+
+- **Auto** — a changed file swaps the page in place: no page load, so the scroll
+  position and the open menu stay as they are. New pages also land in the
+  search index.
+- **On click** — changes show a "Docs changed — click to reload" banner instead;
+  clicking it applies the update the same way.
 - **Off** — changes are ignored.
 
 The choice is stored in `localStorage` under `docs-renderer-reload-mode`.

@@ -236,6 +236,9 @@ describe("static export", () => {
 					.evaluate((element) => element.getBoundingClientRect().width);
 			const compact = await proseWidth();
 
+			// The controls live in the settings menu, which starts closed.
+			await page.locator("#settings-trigger").click();
+			await page.waitForSelector("#settings-dialog[open]");
 			await page.selectOption("#width-select", "expanded");
 			await page.waitForFunction(() =>
 				document.documentElement.classList.contains("width-expanded"),
@@ -248,6 +251,8 @@ describe("static export", () => {
 			// The choice is remembered for the next visit.
 			await page.reload();
 			await page.waitForSelector("#page-content h1");
+			await page.locator("#settings-trigger").click();
+			await page.waitForSelector("#settings-dialog[open]");
 			expect(await page.locator("#width-select").inputValue()).toBe("expanded");
 		} finally {
 			await browser.close();

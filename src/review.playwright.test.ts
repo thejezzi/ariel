@@ -17,10 +17,14 @@ describe("text selection review", () => {
 			path.join(root, "README.md"),
 			"# Guide\n\nFirst paragraph for review.\n\nSecond paragraph follows.",
 		);
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		const browser = await chromium.launch();
 		try {
 			const page = await browser.newPage();
+			// Review is opt-in through the settings menu, so the test switches it on.
+			await page.addInitScript(() =>
+				localStorage.setItem("docs-renderer-review-mode", "on"),
+			);
 			await page.goto(`http://127.0.0.1:${server.port}/README`);
 			await page.waitForSelector("#page-content [data-md-line]");
 			const quote = await page.evaluate(() => {
@@ -131,10 +135,14 @@ describe("text selection review", () => {
 			"# Guide\n\nFirst paragraph for **review** with 📝 notes.\n\nSecond paragraph follows.",
 		);
 		await fs.writeFile(path.join(root, "next.md"), "# Next\n\nAnother page.");
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		const browser = await chromium.launch();
 		try {
 			const page = await browser.newPage();
+			// Review is opt-in through the settings menu, so the test switches it on.
+			await page.addInitScript(() =>
+				localStorage.setItem("docs-renderer-review-mode", "on"),
+			);
 			// Fixture writes must not race the explicit reload checks.
 			await page.addInitScript(() => localStorage.setItem("docs-renderer-reload-mode", "off"));
 			const errors: string[] = [];
@@ -241,10 +249,14 @@ const answer = 42;
 				"base64",
 			),
 		);
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		const browser = await chromium.launch();
 		try {
 			const page = await browser.newPage();
+			// Review is opt-in through the settings menu, so the test switches it on.
+			await page.addInitScript(() =>
+				localStorage.setItem("docs-renderer-review-mode", "on"),
+			);
 			// Fixture writes must not trigger an auto-reload in the middle of the flow.
 			await page.addInitScript(() => localStorage.setItem("docs-renderer-reload-mode", "off"));
 			await page.route(

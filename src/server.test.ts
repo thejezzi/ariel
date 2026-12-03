@@ -102,7 +102,7 @@ describe("startServer reload stream", () => {
 	it("does not reload for review artifacts", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(path.join(root, "README.md"), "# Home");
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		try {
 			// Let the initial watcher registration settle before listening.
 			await new Promise((resolve) => setTimeout(resolve, 400));
@@ -171,33 +171,28 @@ describe("review mode", () => {
 		return { status: res.status, body: await res.text() };
 	};
 
-	it("is off by default", async () => {
+	it("ships with every run, without a flag", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(path.join(root, "README.md"), "# Home");
 
 		const server = await startServer({ docsDir: root, port: 0 });
 		try {
-			// The SPA catch-all answers unknown API paths with HTML, so the check
-			// is that no review state comes back, not a specific status.
-			expect((await get(server.port, "/api/review")).body).not.toContain(
-				'"comments"',
-			);
-			expect((await get(server.port, "/")).body).not.toContain('data-review="on"');
+			const state = await get(server.port, "/api/review");
+			expect(state.status).toBe(200);
+			expect(JSON.parse(state.body).comments).toEqual([]);
 		} finally {
 			await server.close();
 		}
 	});
 
-	it("serves review endpoints when enabled", async () => {
+	it("does not switch review on by itself", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(path.join(root, "README.md"), "# Home");
 
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		try {
-			const state = await get(server.port, "/api/review");
-			expect(state.status).toBe(200);
-			expect(JSON.parse(state.body).comments).toEqual([]);
-			expect((await get(server.port, "/")).body).toContain('data-review="on"');
+			// Opt-in happens in the settings menu, so the markup carries no hint.
+			expect((await get(server.port, "/")).body).not.toContain('data-review="on"');
 		} finally {
 			await server.close();
 		}
@@ -206,7 +201,7 @@ describe("review mode", () => {
 	it("stores the full selected quote and an uploaded screenshot", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nSome text");
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		const quote = "This is the complete selected passage. ".repeat(8).trim();
 		try {
 			const upload = await fetch(
@@ -267,7 +262,7 @@ describe("review mode", () => {
 	it("rejects arbitrary screenshot paths and empty selections", async () => {
 		await fs.mkdir(root, { recursive: true });
 		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nSome text");
-		const server = await startServer({ docsDir: root, port: 0, review: true });
+		const server = await startServer({ docsDir: root, port: 0 });
 		const post = (body: object) =>
 			fetch(`http://127.0.0.1:${server.port}/api/review`, {
 				method: "POST",

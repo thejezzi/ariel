@@ -26,9 +26,8 @@ export interface StartServerOptions {
 	singleFile?: string;
 	// Docs-relative globs or names to leave out, e.g. "drafts".
 	exclude?: string[];
-	// Review mode stays off unless asked for: no review endpoints, no
-	// /review-assets, no screenshots.
-	review?: boolean;
+	// Review ships with every run and is switched on in the settings menu; there
+	// is no flag for it any more.
 	// --watcher: push changes to open pages. Off by default, since watching a
 	// large docs folder costs file descriptors and wakes up on every save.
 	watcher?: boolean;
@@ -293,177 +292,175 @@ export async function startServer(options: StartServerOptions) {
 		}
 	});
 
-	if (options.review) {
-		app.use("/api/review", express.json());
+	app.use("/api/review", express.json());
 
-		app.get("/api/review", async (_req, res, next) => {
-			try {
-				const store = await loadReview(reviewDir, options.docsDir);
-				res.json({ ...store, markdown: renderReviewMarkdown(store, reviewDir) });
-			} catch (error) {
-				next(error);
+	app.get("/api/review", async (_req, res, next) => {
+		try {
+			const store = await loadReview(reviewDir, options.docsDir);
+			res.json({ ...store, markdown: renderReviewMarkdown(store, reviewDir) });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.post("/api/review", async (req, res, next) => {
+		try {
+			const { routePath, line, lineEnd, quote, text, screenshot, kind, textStart, textEnd } =
+				req.body ?? {};
+			const payload = await resolvePageNode(String(routePath ?? ""));
+			if (!payload) {
+				res.status(400).json({ error: "Unknown page for comment" });
+				return;
 			}
-		});
+			if (!String(text ?? "").trim()) {
+				res.status(400).json({ error: "Comment text is required" });
+				return;
+			}
 
-		app.post("/api/review", async (req, res, next) => {
-			try {
-				const { routePath, line, lineEnd, quote, text, screenshot, kind, textStart, textEnd } =
-					req.body ?? {};
-				const payload = await resolvePageNode(String(routePath ?? ""));
-				if (!payload) {
-					res.status(400).json({ error: "Unknown page for comment" });
-					return;
-				}
-				if (!String(text ?? "").trim()) {
-					res.status(400).json({ error: "Comment text is required" });
-					return;
-				}
+			const anchorLine = Number(line);
+			const anchorEnd = Number(lineEnd);
+			if (
+				!Number.isInteger(anchorLine) ||
+				!Number.isInteger(anchorEnd) ||
+				anchorLine < 1 ||
+				anchorEnd < anchorLine ||
+				!String(quote ?? "").trim()
+			) {
+				res.status(400).json({ error: "A review target is required" });
+				return;
+			}
 
-				const anchorLine = Number(line);
-				const anchorEnd = Number(lineEnd);
+			let storedScreenshot: string | undefined;
+			if (screenshot !== undefined) {
 				if (
-					!Number.isInteger(anchorLine) ||
-					!Number.isInteger(anchorEnd) ||
-					anchorLine < 1 ||
-					anchorEnd < anchorLine ||
-					!String(quote ?? "").trim()
+					typeof screenshot !== "string" ||
+					!/^shots\/[0-9a-f-]{36}\.png$/.test(screenshot)
 				) {
-					res.status(400).json({ error: "A review target is required" });
+					res.status(400).json({ error: "Invalid screenshot" });
 					return;
 				}
-
-				let storedScreenshot: string | undefined;
-				if (screenshot !== undefined) {
-					if (
-						typeof screenshot !== "string" ||
-						!/^shots\/[0-9a-f-]{36}\.png$/.test(screenshot)
-					) {
-						res.status(400).json({ error: "Invalid screenshot" });
-						return;
-					}
-					try {
-						await fs.access(path.join(reviewDir, screenshot));
-						storedScreenshot = screenshot;
-					} catch {
-						res.status(400).json({ error: "Screenshot not found" });
-						return;
-					}
-				}
-
-				const targetKind = kind ?? "text";
-				const selectionStart = textStart === undefined ? undefined : Number(textStart);
-				const selectionEnd = textEnd === undefined ? undefined : Number(textEnd);
-				if (
-					selectionStart !== undefined &&
-					(selectionEnd === undefined ||
-						!Number.isInteger(selectionStart) ||
-						!Number.isInteger(selectionEnd) ||
-						selectionStart < 0 ||
-						selectionEnd <= selectionStart)
-				) {
-					res.status(400).json({ error: "Invalid text offsets" });
-					return;
-				}
-				if (!["text", "table", "image", "code", "mermaid"].includes(targetKind)) {
-					res.status(400).json({ error: "Invalid review target type" });
-					return;
-				}
-
-				const store = await loadReview(reviewDir, options.docsDir);
-				store.comments.push({
-					id: crypto.randomUUID(),
-					number: nextCommentNumber(store),
-					routePath: payload.node.routePath,
-					filePath: toPosixRelative(options.docsDir, payload.node.filePath!),
-					line: anchorLine,
-					lineEnd: anchorEnd,
-					textStart: selectionStart,
-					textEnd: selectionEnd,
-					quote: String(quote),
-					kind: targetKind,
-					text: String(text).trim(),
-					screenshot: storedScreenshot,
-					createdAt: new Date().toISOString(),
-				});
-				const saved = await saveReview(reviewDir, store);
-				res.json({ ...store, markdown: saved.markdown });
-			} catch (error) {
-				next(error);
-			}
-		});
-
-		app.patch("/api/review/:id", async (req, res, next) => {
-			try {
-				const store = await loadReview(reviewDir, options.docsDir);
-				const comment = store.comments.find((item) => item.id === req.params.id);
-				if (!comment) {
-					res.status(404).json({ error: "Comment not found" });
-					return;
-				}
-				if (typeof req.body?.text === "string") comment.text = req.body.text;
-				const saved = await saveReview(reviewDir, store);
-				res.json({ ...store, markdown: saved.markdown });
-			} catch (error) {
-				next(error);
-			}
-		});
-
-		app.delete("/api/review/:id", async (req, res, next) => {
-			try {
-				const store = await loadReview(reviewDir, options.docsDir);
-				const comment = store.comments.find((item) => item.id === req.params.id);
-				if (!comment) {
-					res.status(404).json({ error: "Comment not found" });
-					return;
-				}
-				store.comments = store.comments.filter(
-					(item) => item.id !== comment.id,
-				);
-				const saved = await saveReview(reviewDir, store);
-				if (comment.screenshot && /^shots\/[0-9a-f-]{36}\.png$/.test(comment.screenshot)) {
-					await fs.unlink(path.join(reviewDir, comment.screenshot)).catch(() => {});
-				}
-				res.json({ ...store, markdown: saved.markdown });
-			} catch (error) {
-				next(error);
-			}
-		});
-
-		app.get("/api/review/markdown", async (_req, res, next) => {
-			try {
-				const store = await loadReview(reviewDir, options.docsDir);
-				res.type("text/markdown").send(renderReviewMarkdown(store, reviewDir));
-			} catch (error) {
-				next(error);
-			}
-		});
-
-		// Pasted screenshots land here; the same storage is used for capture, so
-		// both kinds are referenced the same way in review.md.
-		app.post(
-			"/api/review/screenshots",
-			express.raw({ type: "image/png", limit: "20mb" }),
-			async (req, res, next) => {
 				try {
-					if (
-						!Buffer.isBuffer(req.body) ||
-						req.body.length < 8 ||
-						!req.body.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
-					) {
-						res.status(400).json({ error: "Expected a PNG body" });
-						return;
-					}
-					const shotsDir = shotsDirFor(reviewDir);
-					await fs.mkdir(shotsDir, { recursive: true });
-					const fileName = `${crypto.randomUUID()}.png`;
-					await fs.writeFile(path.join(shotsDir, fileName), req.body);
-					res.json({ screenshot: `shots/${fileName}` });
-				} catch (error) {
-					next(error);
+					await fs.access(path.join(reviewDir, screenshot));
+					storedScreenshot = screenshot;
+				} catch {
+					res.status(400).json({ error: "Screenshot not found" });
+					return;
 				}
-			},
-		);
-	}
+			}
+
+			const targetKind = kind ?? "text";
+			const selectionStart = textStart === undefined ? undefined : Number(textStart);
+			const selectionEnd = textEnd === undefined ? undefined : Number(textEnd);
+			if (
+				selectionStart !== undefined &&
+				(selectionEnd === undefined ||
+					!Number.isInteger(selectionStart) ||
+					!Number.isInteger(selectionEnd) ||
+					selectionStart < 0 ||
+					selectionEnd <= selectionStart)
+			) {
+				res.status(400).json({ error: "Invalid text offsets" });
+				return;
+			}
+			if (!["text", "table", "image", "code", "mermaid"].includes(targetKind)) {
+				res.status(400).json({ error: "Invalid review target type" });
+				return;
+			}
+
+			const store = await loadReview(reviewDir, options.docsDir);
+			store.comments.push({
+				id: crypto.randomUUID(),
+				number: nextCommentNumber(store),
+				routePath: payload.node.routePath,
+				filePath: toPosixRelative(options.docsDir, payload.node.filePath!),
+				line: anchorLine,
+				lineEnd: anchorEnd,
+				textStart: selectionStart,
+				textEnd: selectionEnd,
+				quote: String(quote),
+				kind: targetKind,
+				text: String(text).trim(),
+				screenshot: storedScreenshot,
+				createdAt: new Date().toISOString(),
+			});
+			const saved = await saveReview(reviewDir, store);
+			res.json({ ...store, markdown: saved.markdown });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.patch("/api/review/:id", async (req, res, next) => {
+		try {
+			const store = await loadReview(reviewDir, options.docsDir);
+			const comment = store.comments.find((item) => item.id === req.params.id);
+			if (!comment) {
+				res.status(404).json({ error: "Comment not found" });
+				return;
+			}
+			if (typeof req.body?.text === "string") comment.text = req.body.text;
+			const saved = await saveReview(reviewDir, store);
+			res.json({ ...store, markdown: saved.markdown });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.delete("/api/review/:id", async (req, res, next) => {
+		try {
+			const store = await loadReview(reviewDir, options.docsDir);
+			const comment = store.comments.find((item) => item.id === req.params.id);
+			if (!comment) {
+				res.status(404).json({ error: "Comment not found" });
+				return;
+			}
+			store.comments = store.comments.filter(
+				(item) => item.id !== comment.id,
+			);
+			const saved = await saveReview(reviewDir, store);
+			if (comment.screenshot && /^shots\/[0-9a-f-]{36}\.png$/.test(comment.screenshot)) {
+				await fs.unlink(path.join(reviewDir, comment.screenshot)).catch(() => {});
+			}
+			res.json({ ...store, markdown: saved.markdown });
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	app.get("/api/review/markdown", async (_req, res, next) => {
+		try {
+			const store = await loadReview(reviewDir, options.docsDir);
+			res.type("text/markdown").send(renderReviewMarkdown(store, reviewDir));
+		} catch (error) {
+			next(error);
+		}
+	});
+
+	// Pasted screenshots land here; the same storage is used for capture, so
+	// both kinds are referenced the same way in review.md.
+	app.post(
+		"/api/review/screenshots",
+		express.raw({ type: "image/png", limit: "20mb" }),
+		async (req, res, next) => {
+			try {
+				if (
+					!Buffer.isBuffer(req.body) ||
+					req.body.length < 8 ||
+					!req.body.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))
+				) {
+					res.status(400).json({ error: "Expected a PNG body" });
+					return;
+				}
+				const shotsDir = shotsDirFor(reviewDir);
+				await fs.mkdir(shotsDir, { recursive: true });
+				const fileName = `${crypto.randomUUID()}.png`;
+				await fs.writeFile(path.join(shotsDir, fileName), req.body);
+				res.json({ screenshot: `shots/${fileName}` });
+			} catch (error) {
+				next(error);
+			}
+		},
+	);
 
 	// Tokens and sessions live on this machine, so only local browsers may use them.
 	const isLocal = (req: express.Request) =>
@@ -516,7 +513,7 @@ export async function startServer(options: StartServerOptions) {
 
 	app.use("/assets", express.static(clientPath));
 	app.use("/docs-assets", express.static(options.docsDir));
-	if (options.review) app.use("/review-assets", express.static(reviewDir));
+	app.use("/review-assets", express.static(reviewDir));
 	app.get(["/", "/{*splat}"], (_req, res) => {
 		const hasElements = fs
 			.access(path.join(options.docsDir, "elements.js"))
@@ -524,7 +521,6 @@ export async function startServer(options: StartServerOptions) {
 		hasElements.then((elements) => {
 			// data-elements: the client loads the optional elements.js only when it exists.
 			const attributes = [
-				options.review ? 'data-review="on"' : "",
 				options.watcher ? 'data-watcher="on"' : "",
 				elements ? 'data-elements="on"' : "",
 			].filter(Boolean);

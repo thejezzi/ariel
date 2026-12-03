@@ -11,7 +11,6 @@ import { exportStatic } from './export-static.js';
 interface RunOptions {
   port: string;
   open: boolean;
-  review: boolean;
   watcher: boolean;
   exclude: string[];
 }
@@ -27,7 +26,6 @@ async function runApp(targetPath: string, options: RunOptions) {
     port,
     singleFile: target.singleFile,
     exclude: options.exclude,
-    review: options.review,
     watcher: options.watcher,
   });
   const url = `http://localhost:${server.port}/${server.site.startPage}`;
@@ -64,7 +62,6 @@ program
   .argument('[path]', 'docs directory, project folder containing ./docs, or a single .md/.mdx file', '.')
   .option('-p, --port <port>', 'port to listen on', '3232')
   .option('--no-open', 'do not open the browser automatically')
-  .option('--review', 'enable review mode: comment on blocks, screenshots, copy as markdown', false)
   .option('--watcher', 'push file changes to open pages without a reload', false)
   .option(
     '-e, --exclude <pattern>',

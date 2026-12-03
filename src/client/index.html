@@ -22,23 +22,38 @@
             <nav id="sidebar-tree"></nav>
           </div>
           <div class="app-sidebar-footer">
-            <div id="review-controls" class="review-controls">
+            <div id="review-actions" class="review-actions" hidden>
               <div class="app-theme-label">
-                <span>Review mode</span>
-                <button id="review-toggle" class="app-theme-select" type="button" aria-pressed="false">Off</button>
+                <span>Overview</span>
+                <button id="review-overview" class="app-theme-select" type="button">Open</button>
               </div>
-              <div id="review-actions" class="review-actions" hidden>
-                <div class="app-theme-label">
-                  <span>Overview</span>
-                  <button id="review-overview" class="app-theme-select" type="button">Open</button>
-                </div>
-                <div class="app-theme-label">
-                  <span>Comments</span>
-                  <button id="review-export" class="app-theme-select" type="button">Copy</button>
-                </div>
+              <div class="app-theme-label">
+                <span>Comments</span>
+                <button id="review-export" class="app-theme-select" type="button">Copy</button>
               </div>
             </div>
-            <label class="app-theme-label">
+            <button
+              id="settings-trigger"
+              class="settings-trigger"
+              type="button"
+              aria-haspopup="dialog"
+            >
+              Settings
+            </button>
+          </div>
+        </aside>
+
+        <dialog id="settings-dialog" class="settings-dialog" aria-label="Settings">
+          <div class="settings-panel">
+            <div class="settings-header">
+              <div class="settings-title">Settings</div>
+              <button type="button" id="settings-close" class="comment-close" aria-label="Close settings">×</button>
+            </div>
+            <div id="review-setting" class="app-theme-label">
+              <span>Review mode</span>
+              <button id="review-toggle" class="app-theme-select" type="button" aria-pressed="false">Off</button>
+            </div>
+            <label id="reload-setting" class="app-theme-label">
               <span>Live reload</span>
               <select
                 id="reload-mode-select"
@@ -78,7 +93,7 @@
               </select>
             </label>
           </div>
-        </aside>
+        </dialog>
 
         <main class="app-main">
           <div class="app-main-inner">

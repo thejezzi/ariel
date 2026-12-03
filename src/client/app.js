@@ -1574,9 +1574,11 @@ function setPageProcessingToast(
 }
 
 const REVIEW_MODE_KEY = "docs-renderer-review-mode";
-const reviewAvailable = document.body.dataset.review === "on";
+// Review ships with every server run; a static export has no endpoint to save to.
+const reviewAvailable = !staticData;
 const reviewState = {
-	enabled: reviewAvailable && localStorage.getItem(REVIEW_MODE_KEY) !== "off",
+	// Opt-in: the annotations stay off until the setting is switched on.
+	enabled: reviewAvailable && localStorage.getItem(REVIEW_MODE_KEY) === "on",
 	comments: [],
 	count: 0,
 	selection: null,
@@ -2166,7 +2168,7 @@ function applyReviewMode() {
 
 function initReview() {
 	if (!reviewAvailable) {
-		for (const id of ["selection-toolbar", "comment-dialog", "review-controls", "review-badge"]) {
+		for (const id of ["selection-toolbar", "comment-dialog", "review-setting", "review-badge"]) {
 			document.getElementById(id)?.remove();
 		}
 		return;
@@ -2343,9 +2345,34 @@ window.addEventListener("hashchange", () => {
 	if (location.hash) scrollToHash(location.hash);
 });
 
+function initSettings() {
+	const dialog = document.getElementById("settings-dialog");
+	const trigger = document.getElementById("settings-trigger");
+	if (!dialog || !trigger) return;
+
+	const open = () => {
+		if (typeof dialog.showModal === "function") dialog.showModal();
+		else dialog.setAttribute("open", "open");
+	};
+	trigger.addEventListener("click", open);
+	document.getElementById("settings-close")?.addEventListener("click", () => dialog.close());
+	dialog.addEventListener("click", (event) => {
+		// A click on the backdrop lands outside the panel, so it closes the menu.
+		if (event.target === dialog) dialog.close();
+	});
+	window.addEventListener("keydown", (event) => {
+		if (event.key === "," && (event.metaKey || event.ctrlKey)) {
+			event.preventDefault();
+			if (dialog.open) dialog.close();
+			else open();
+		}
+	});
+}
+
 initTheme();
 initWidth();
 initNavigation();
+initSettings();
 initSearch();
 initReview();
 initReload();
@@ -2385,7 +2412,7 @@ async function refreshInPlace() {
 function initReload() {
 	// Static exports and runs without --watcher have nothing to listen to.
 	if (staticData || !document.body.dataset.watcher) {
-		document.getElementById("reload-mode-select")?.closest("label")?.remove();
+		document.getElementById("reload-setting")?.remove();
 		return;
 	}
 	const select = document.getElementById("reload-mode-select");

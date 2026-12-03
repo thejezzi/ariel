@@ -261,6 +261,41 @@
   .theme-catppuccin .app-sidebar-footer {@apply border-[#313244];}
   .theme-sublime .app-sidebar-footer {@apply border-[#3e3d32];}
 
+  .settings-trigger {
+    @apply flex w-full items-center rounded-md border px-3 py-1.5 text-sm font-medium transition;
+    border-color: var(--app-border);
+    color: var(--app-muted);
+  }
+
+  .settings-trigger:hover {
+    background-color: var(--app-surface-hover);
+    color: var(--app-strong);
+  }
+
+  .settings-dialog {
+    @apply fixed z-50 m-0 w-[22rem] max-w-[92vw] rounded-xl border p-0 shadow-2xl;
+    max-height: calc(100vh - 1rem);
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
+    color: var(--app-fg);
+  }
+
+  .settings-dialog::backdrop {
+    background-color: rgb(2 6 23 / 0.6);
+  }
+
+  .settings-panel {
+    @apply flex flex-col gap-1 p-4;
+  }
+
+  .settings-header {
+    @apply mb-2 flex items-center justify-between;
+  }
+
+  .settings-title {
+    @apply text-sm font-semibold;
+  }
+
   .app-main {
     @apply min-w-0 px-4 py-8 sm:px-6 lg:px-12 lg:py-12 2xl:px-16;
     /* Inline-size container so cqw in the expand rules resolves to the full
