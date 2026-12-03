@@ -2233,26 +2233,26 @@ function setNavigationOpen(open) {
 	}
 }
 
-const isWideViewport = window.matchMedia("(min-width: 64rem)");
-
-// Desktop: the nav starts visible and collapses away. Mobile: it starts hidden
-// and opens as an overlay, which setNavigationOpen already handles.
+// Desktop: the nav is a sidebar that folds into a narrow rail, and the rail keeps
+// the collapse and settings buttons. The CSS only applies this from the lg
+// breakpoint, so a phone ignores the class and keeps its overlay.
 function setNavCollapsed(collapsed) {
 	document.documentElement.classList.toggle("nav-collapsed", collapsed);
 	localStorage.setItem(NAV_STORAGE_KEY, collapsed ? "collapsed" : "open");
-	document
-		.getElementById("nav-toggle")
-		?.setAttribute("aria-expanded", String(!collapsed));
+	const button = document.getElementById("nav-collapse");
+	if (!button) return;
+	const label = collapsed ? "Expand navigation" : "Collapse navigation";
+	button.setAttribute("aria-expanded", String(!collapsed));
+	button.setAttribute("aria-label", label);
+	button.title = label;
 }
 
 function initNavigation() {
-	if (isWideViewport.matches && localStorage.getItem(NAV_STORAGE_KEY) === "collapsed")
-		setNavCollapsed(true);
+	if (localStorage.getItem(NAV_STORAGE_KEY) === "collapsed") setNavCollapsed(true);
+	document.getElementById("nav-collapse")?.addEventListener("click", () => {
+		setNavCollapsed(!document.documentElement.classList.contains("nav-collapsed"));
+	});
 	document.getElementById("nav-toggle")?.addEventListener("click", () => {
-		if (isWideViewport.matches) {
-			setNavCollapsed(!document.documentElement.classList.contains("nav-collapsed"));
-			return;
-		}
 		setNavigationOpen(!document.querySelector(".app-layout")?.classList.contains("nav-open"));
 	});
 	document.addEventListener("keydown", (event) => {

@@ -240,7 +240,7 @@
   }
 
   .app-sidebar {
-    @apply max-h-[75vh] overflow-y-auto border-b border-slate-200 px-4 py-6 dark:border-slate-800 lg:sticky lg:top-0 lg:flex lg:h-screen lg:max-h-none lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:pl-5 lg:pr-3 lg:py-8 dark:lg:border-r-slate-800;
+    @apply max-h-[75vh] overflow-y-auto border-b border-slate-200 px-4 py-6 dark:border-slate-800 lg:sticky lg:top-0 lg:z-20 lg:flex lg:h-screen lg:max-h-none lg:flex-col lg:overflow-visible lg:border-r lg:border-b-0 lg:pl-5 lg:pr-3 lg:py-8 dark:lg:border-r-slate-800;
   }
 
   .app-sidebar-scroll {
@@ -261,28 +261,44 @@
   .theme-catppuccin .app-sidebar-footer {@apply border-[#313244];}
   .theme-sublime .app-sidebar-footer {@apply border-[#3e3d32];}
 
-  .settings-bar {
-    @apply flex justify-end;
+  /* Collapse on the left, settings on the right: both at the bottom of the nav. */
+  .sidebar-actions {
+    @apply flex items-center justify-between;
   }
 
-  .settings-trigger {
+  .sidebar-icon-button {
     @apply flex size-8 items-center justify-center rounded-md border transition;
     border-color: var(--app-border);
     color: var(--app-muted);
   }
 
-  .settings-trigger:hover {
+  /* Only the popover trigger reads as pressed while open. The collapse button also
+     carries aria-expanded, and "true" is its normal state. */
+  .sidebar-icon-button:hover,
+  .sidebar-icon-button[aria-haspopup][aria-expanded="true"] {
     background-color: var(--app-surface-hover);
     color: var(--app-strong);
   }
 
-  .settings-trigger svg {
-    @apply size-4;
+  .sidebar-icon-button svg {
+    @apply size-[18px];
   }
 
-  /* Opens upward from the gear at the bottom of the nav. */
+  /* Right-aligned even when the collapse button next to it is hidden (phone). */
+  .settings-trigger {
+    @apply ml-auto;
+  }
+
+  /* The collapse control only means something next to a desktop sidebar; on a
+     phone the Menu button in the page opens the nav instead. */
+  .nav-collapse {
+    @apply hidden lg:flex;
+  }
+
+  /* Desktop: opens upward from the gear. Phone: a sheet over the bottom of the
+     screen, because the gear sits inside a scrolling overlay with no room above. */
   .settings-menu {
-    @apply absolute bottom-full right-0 z-50 mb-2 flex w-[17rem] max-w-[80vw] flex-col gap-0.5 rounded-xl border p-2 shadow-xl;
+    @apply fixed inset-x-2 bottom-2 z-50 flex flex-col gap-0.5 rounded-xl border p-2 shadow-xl lg:absolute lg:inset-x-auto lg:right-0 lg:bottom-full lg:mb-2 lg:w-[17rem];
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-fg);
@@ -294,6 +310,21 @@
 
   .settings-menu .app-theme-label {
     @apply rounded-md;
+  }
+
+  /* One value column: native dropdown arrows would push the select text away from
+     the buttons, so every control is drawn the same way. */
+  .settings-menu .app-theme-select {
+    @apply min-w-[7.5rem] pr-7 text-right;
+  }
+
+  .settings-menu select.app-theme-select {
+    appearance: none;
+    text-align-last: right;
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 0.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
   }
 
   .app-main {
@@ -340,7 +371,7 @@
   }
 
   .nav-toggle {
-    @apply inline-flex h-9 shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium;
+    @apply inline-flex h-9 shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium lg:hidden;
     border-color: var(--app-border);
     color: var(--app-muted);
     background-color: var(--app-bg);
@@ -391,21 +422,44 @@
     max-width: none;
   }
 
-  /* Collapsed nav: the sidebar goes away on desktop and the content takes its
-     column. Must come after the width rules so both combined keep working. */
+  /* Collapsed nav: a narrow rail that keeps the two controls, so the settings stay
+     reachable. The content takes the freed column. */
   @media (min-width: 64rem) {
     html.nav-collapsed .app-layout {
-      grid-template-columns: minmax(0, 1fr) 260px;
+      grid-template-columns: 3.5rem minmax(0, 1fr) 260px;
     }
 
     html.nav-collapsed .app-sidebar {
+      @apply px-2;
+    }
+
+    html.nav-collapsed .app-sidebar-scroll {
       display: none;
+    }
+
+    html.nav-collapsed .app-sidebar-footer {
+      @apply mt-auto items-center border-t-0;
+    }
+
+    html.nav-collapsed .sidebar-actions {
+      @apply flex-col gap-2;
+    }
+
+    /* In the rail the buttons stack centered; the auto margin would push the gear
+       to the rail's right edge. */
+    html.nav-collapsed .settings-trigger {
+      @apply ml-0;
+    }
+
+    /* The rail is too narrow to open the menu to its left. */
+    html.nav-collapsed .settings-menu {
+      @apply left-0 right-auto;
     }
   }
 
   @media (min-width: 96rem) {
     html.nav-collapsed .app-layout {
-      grid-template-columns: minmax(0, 1fr) 280px;
+      grid-template-columns: 3.5rem minmax(0, 1fr) 280px;
     }
   }
 

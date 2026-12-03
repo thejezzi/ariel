@@ -77,7 +77,7 @@ node dist/cli.js render docs.html --exclude drafts
 
 ## Settings
 
-A small gear button at the bottom of the nav opens the **Settings** menu
+The slider button at the bottom right of the nav opens the **Settings** menu
 (`⌘,`), which holds every control:
 
 - **Review mode** — off by default. Switching it on enables commenting on selected
@@ -111,9 +111,13 @@ With the flag there are three modes:
 
 The choice is stored in `localStorage` under `docs-renderer-reload-mode`.
 
-The **Menu** button next to the breadcrumbs collapses the whole nav so the
-content takes its column; the choice is remembered under
-`docs-renderer-nav`. On a phone the same button opens the nav as an overlay.
+## Collapsing the nav
+
+The panel button at the bottom left of the nav folds it into a narrow rail and
+the content takes the freed column. The rail keeps the collapse and settings
+buttons, so nothing becomes unreachable. The choice is remembered under
+`docs-renderer-nav`. On a phone the nav is an overlay instead, opened with the
+**Menu** button above the page.
 
 Pick a port explicitly:
 
