@@ -12,6 +12,7 @@ interface RunOptions {
   port: string;
   open: boolean;
   review: boolean;
+  watcher: boolean;
   exclude: string[];
 }
 
@@ -27,6 +28,7 @@ async function runApp(targetPath: string, options: RunOptions) {
     singleFile: target.singleFile,
     exclude: options.exclude,
     review: options.review,
+    watcher: options.watcher,
   });
   const url = `http://localhost:${server.port}/${server.site.startPage}`;
   if (server.port !== preferredPort) {
@@ -63,6 +65,7 @@ program
   .option('-p, --port <port>', 'port to listen on', '3232')
   .option('--no-open', 'do not open the browser automatically')
   .option('--review', 'enable review mode: comment on blocks, screenshots, copy as markdown', false)
+  .option('--watcher', 'push file changes to open pages without a reload', false)
   .option(
     '-e, --exclude <pattern>',
     'leave out a file, folder or glob, relative to the docs folder (repeatable)',

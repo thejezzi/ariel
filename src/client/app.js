@@ -10,9 +10,10 @@ const state = {
 // routes live in the hash and page data comes from this object.
 const staticData = window.__DOCS_DATA__ || null;
 const THEME_STORAGE_KEY = "docs-renderer-theme";
+const WIDTH_STORAGE_KEY = "docs-renderer-width";
+const WIDTHS = ["compact", "expanded"];
 const RELOAD_MODE_STORAGE_KEY = "docs-renderer-reload-mode";
 const RELOAD_MODES = ["auto", "manual", "off"];
-const RELOAD_SCROLL_STORAGE_KEY = "docs-renderer-reload-scroll";
 const CUSTOM_THEME_CLASSES = [
 	"theme-dracula",
 	"theme-tokyo-night",
@@ -862,6 +863,23 @@ function initSearch() {
 			state.searchDocs = docs;
 		})
 		.catch(console.error);
+}
+
+function applyWidth(width) {
+	// Expanded drops the reading column and uses the whole main area.
+	document.documentElement.classList.toggle("width-expanded", width === "expanded");
+	localStorage.setItem(WIDTH_STORAGE_KEY, width);
+}
+
+function initWidth() {
+	const saved = localStorage.getItem(WIDTH_STORAGE_KEY);
+	const width = WIDTHS.includes(saved) ? saved : "compact";
+	applyWidth(width);
+
+	const select = document.getElementById("width-select");
+	if (!select) return;
+	select.value = width;
+	select.addEventListener("change", () => applyWidth(select.value));
 }
 
 function initTheme() {
@@ -2326,6 +2344,7 @@ window.addEventListener("hashchange", () => {
 });
 
 initTheme();
+initWidth();
 initNavigation();
 initSearch();
 initReview();
@@ -2341,32 +2360,31 @@ function getReloadMode() {
 	return RELOAD_MODES.includes(saved) ? saved : "auto";
 }
 
-function saveScrollPosition() {
-	sessionStorage.setItem(
-		RELOAD_SCROLL_STORAGE_KEY,
-		JSON.stringify({
-			route: `${location.pathname}${location.search}`,
-			top: window.scrollY,
-		}),
-	);
-}
-
-// Consumed once per page load so only a reload lands back at the old position.
-function takeSavedScrollPosition() {
-	const raw = sessionStorage.getItem(RELOAD_SCROLL_STORAGE_KEY);
-	if (!raw) return null;
-	sessionStorage.removeItem(RELOAD_SCROLL_STORAGE_KEY);
-	if (performance.getEntriesByType("navigation")[0]?.type !== "reload") {
-		return null;
-	}
-	const saved = JSON.parse(raw);
+// A file change swaps the page in place: no page load, so scroll and state stay.
+async function refreshInPlace() {
 	const route = `${location.pathname}${location.search}`;
-	return saved?.route === route ? Number(saved.top) || 0 : null;
+	const top = window.scrollY;
+	try {
+		await navigate(route, false);
+	} catch {
+		// The open page may be gone; the start page always exists.
+		await navigate(state.site?.startPage || "README", false).catch(console.error);
+		return;
+	}
+	// A live update must not move the reader, even when the page grew.
+	window.scrollTo(0, top);
+	// The index changed too, otherwise search keeps matching the old text.
+	fetch("/api/search-index")
+		.then((response) => response.json())
+		.then((docs) => {
+			state.searchDocs = docs;
+		})
+		.catch(console.error);
 }
 
 function initReload() {
-	// A static export has no server to listen to, so the control goes away.
-	if (staticData) {
+	// Static exports and runs without --watcher have nothing to listen to.
+	if (staticData || !document.body.dataset.watcher) {
 		document.getElementById("reload-mode-select")?.closest("label")?.remove();
 		return;
 	}
@@ -2382,9 +2400,7 @@ function initReload() {
 	}
 	document
 		.getElementById("reload-banner")
-		?.addEventListener("click", () => window.location.reload());
-
-	window.addEventListener("pagehide", saveScrollPosition);
+		?.addEventListener("click", () => refreshInPlace().catch(console.error));
 
 	if (typeof EventSource === "undefined") return;
 	try {
@@ -2396,7 +2412,7 @@ function initReload() {
 				if (banner) banner.hidden = false;
 				return;
 			}
-			window.location.reload();
+			refreshInPlace().catch(console.error);
 		});
 		source.onerror = () => {
 			// EventSource auto-reconnects on transient errors; no action needed.
@@ -2410,11 +2426,7 @@ function initReload() {
 	const route = staticData
 		? staticRouteFromLocation() || staticData.startPage
 		: routeFromLocation();
-	const savedScrollTop = takeSavedScrollPosition();
 	navigate(route || state.site?.startPage || "README", false)
-		.then(() => {
-			if (savedScrollTop !== null) window.scrollTo(0, savedScrollTop);
-		})
 		.catch((error) => {
 			document.getElementById("page-content").textContent = error.message;
 		});

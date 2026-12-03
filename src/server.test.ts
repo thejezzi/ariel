@@ -52,7 +52,7 @@ describe("startServer reload stream", () => {
 		const file = path.join(root, "doc.md");
 		await fs.writeFile(file, "# one");
 
-		const server = await startServer({ docsDir: root, port: 0 });
+		const server = await startServer({ docsDir: root, port: 0, watcher: true });
 		const port = server.port;
 		try {
 			const abort = new AbortController();
@@ -77,6 +77,7 @@ describe("startServer reload stream", () => {
 			docsDir: root,
 			port: 0,
 			singleFile: "README.md",
+			watcher: true,
 		});
 		try {
 			const abort = new AbortController();
@@ -145,6 +146,7 @@ describe("startServer reload stream", () => {
 			docsDir: root,
 			port: 0,
 			singleFile: "README.md",
+			watcher: true,
 		});
 		const port = server.port;
 		try {
@@ -285,6 +287,42 @@ describe("review mode", () => {
 			expect((await post({ kind: "script" })).status).toBe(400);
 			expect((await post({ textStart: 10, textEnd: 4 })).status).toBe(400);
 			expect(JSON.parse((await get(server.port, "/api/review")).body).comments).toEqual([]);
+		} finally {
+			await server.close();
+		}
+	});
+});
+
+describe("startServer watcher flag", () => {
+	it("serves no reload stream and no control unless asked to watch", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+
+		const server = await startServer({ docsDir: root, port: 0 });
+		try {
+			const response = await fetch(
+				`http://127.0.0.1:${server.port}/api/reload`,
+			);
+			expect(response.status).toBe(404);
+			const html = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(html).not.toContain("data-watcher");
+		} finally {
+			await server.close();
+		}
+	});
+
+	it("marks the body when the watcher is on", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+
+		const server = await startServer({ docsDir: root, port: 0, watcher: true });
+		try {
+			const html = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(html).toContain('data-watcher="on"');
 		} finally {
 			await server.close();
 		}

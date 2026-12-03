@@ -216,6 +216,42 @@ describe("static export", () => {
 		}
 	});
 
+	it("switches the page width from compact to expanded", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nSome text to read.\n",
+			"guides/install.md": "# Install\n\nOther text.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+			const proseWidth = () =>
+				page
+					.locator(".doc-prose")
+					.evaluate((element) => element.getBoundingClientRect().width);
+			const compact = await proseWidth();
+
+			await page.selectOption("#width-select", "expanded");
+			await page.waitForFunction(() =>
+				document.documentElement.classList.contains("width-expanded"),
+			);
+			expect(await proseWidth()).toBeGreaterThan(compact);
+			// Expanded reclaims the TOC column; the sidebar stays.
+			expect(await page.locator(".app-toc").isVisible()).toBe(false);
+			expect(await page.locator(".app-sidebar").isVisible()).toBe(true);
+
+			// The choice is remembered for the next visit.
+			await page.reload();
+			await page.waitForSelector("#page-content h1");
+			expect(await page.locator("#width-select").inputValue()).toBe("expanded");
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("previews the page and anchor text when hovering a link", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nRead the [setup guide](guides/install.md#setup).\n",

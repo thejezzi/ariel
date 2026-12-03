@@ -29,6 +29,9 @@ export interface StartServerOptions {
 	// Review mode stays off unless asked for: no review endpoints, no
 	// /review-assets, no screenshots.
 	review?: boolean;
+	// --watcher: push changes to open pages. Off by default, since watching a
+	// large docs folder costs file descriptors and wakes up on every save.
+	watcher?: boolean;
 }
 
 // Try to set up a single recursive watcher. Returns the watcher on success,
@@ -102,7 +105,7 @@ export async function startServer(options: StartServerOptions) {
 	}
 
 	async function setupWatchers(targetPath: string) {
-		watchers.forEach((watcher) => watcher.close());
+		for (const watcher of watchers) watcher.close();
 		watchers = [];
 
 		const onChange = () => {
@@ -495,6 +498,10 @@ export async function startServer(options: StartServerOptions) {
 	});
 
 	app.get("/api/reload", (req, res) => {
+		// Without --watcher the SPA fallback would answer with HTML, which an
+		// EventSource only reports as a cryptic MIME error.
+		if (!options.watcher)
+			return void res.status(404).json({ error: "Watcher ist aus (--watcher)" });
 		res.setHeader("Content-Type", "text/event-stream");
 		res.setHeader("Cache-Control", "no-cache, no-transform");
 		res.setHeader("Connection", "keep-alive");
@@ -518,6 +525,7 @@ export async function startServer(options: StartServerOptions) {
 			// data-elements: the client loads the optional elements.js only when it exists.
 			const attributes = [
 				options.review ? 'data-review="on"' : "",
+				options.watcher ? 'data-watcher="on"' : "",
 				elements ? 'data-elements="on"' : "",
 			].filter(Boolean);
 			const openTag = attributes.length ? `<body ${attributes.join(" ")}>` : "<body>";
@@ -537,11 +545,12 @@ export async function startServer(options: StartServerOptions) {
 		},
 	);
 
-	await setupWatchers(
-		options.singleFile
-			? path.resolve(options.docsDir, options.singleFile)
-			: options.docsDir,
-	);
+	if (options.watcher)
+		await setupWatchers(
+			options.singleFile
+				? path.resolve(options.docsDir, options.singleFile)
+				: options.docsDir,
+		);
 
 	const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
 		const instance = app.listen(options.port, () => resolve(instance));
@@ -585,7 +594,7 @@ export async function startServer(options: StartServerOptions) {
 					}
 				}
 				sseClients.clear();
-				watchers.forEach((watcher) => watcher.close());
+				for (const watcher of watchers) watcher.close();
 				server.close((error) => (error ? reject(error) : resolve()));
 			}),
 	};
