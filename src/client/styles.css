@@ -348,25 +348,9 @@
     color: var(--app-fg);
   }
 
-  /* "Expanded" reclaims the TOC column and drops both reading-column limits, so
-     the text uses the whole width. Below lg the layout is already a single
-     column and nothing needs to change. */
-  @media (min-width: 64rem) {
-    html.width-expanded .app-layout {
-      grid-template-columns: 320px minmax(0, 1fr);
-    }
-
-    html.width-expanded .app-toc {
-      display: none;
-    }
-  }
-
-  @media (min-width: 96rem) {
-    html.width-expanded .app-layout {
-      grid-template-columns: 360px minmax(0, 1fr);
-    }
-  }
-
+  /* "Expanded" drops the reading-column caps, so the text grows into whatever the
+     middle grid column offers. The sidebar and the toc keep their place, which is
+     what bounds the width: the layout is 320px | main | 260px. */
   html.width-expanded .app-main-inner,
   html.width-expanded .doc-prose {
     max-width: none;

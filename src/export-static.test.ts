@@ -226,6 +226,8 @@ describe("static export", () => {
 		try {
 			const context = await browser.newContext({ offline: true });
 			const page = await context.newPage();
+			// Wide enough that the reading column, not the grid, is the limit.
+			await page.setViewportSize({ width: 1600, height: 900 });
 			await page.goto(`file://${outputFile}`);
 			await page.waitForSelector("#page-content h1");
 			const proseWidth = () =>
@@ -239,8 +241,8 @@ describe("static export", () => {
 				document.documentElement.classList.contains("width-expanded"),
 			);
 			expect(await proseWidth()).toBeGreaterThan(compact);
-			// Expanded reclaims the TOC column; the sidebar stays.
-			expect(await page.locator(".app-toc").isVisible()).toBe(false);
+			// The toc keeps its place; it is what bounds the width.
+			expect(await page.locator(".app-toc").isVisible()).toBe(true);
 			expect(await page.locator(".app-sidebar").isVisible()).toBe(true);
 
 			// The choice is remembered for the next visit.
