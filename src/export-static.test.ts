@@ -238,7 +238,7 @@ describe("static export", () => {
 
 			// The controls live in the settings menu, which starts closed.
 			await page.locator("#settings-trigger").click();
-			await page.waitForSelector("#settings-dialog[open]");
+			await page.waitForSelector("#settings-menu:not([hidden])");
 			await page.selectOption("#width-select", "expanded");
 			await page.waitForFunction(() =>
 				document.documentElement.classList.contains("width-expanded"),
@@ -252,7 +252,7 @@ describe("static export", () => {
 			await page.reload();
 			await page.waitForSelector("#page-content h1");
 			await page.locator("#settings-trigger").click();
-			await page.waitForSelector("#settings-dialog[open]");
+			await page.waitForSelector("#settings-menu:not([hidden])");
 			expect(await page.locator("#width-select").inputValue()).toBe("expanded");
 		} finally {
 			await browser.close();

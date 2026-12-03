@@ -42,7 +42,17 @@ describe("readable documentation layout", () => {
 			});
 			expect(typography).toEqual({ fontSize: "17px", lineHeight: "32px" });
 			expect(await page.locator("#docs-sidebar").isVisible()).toBe(true);
-			expect(await page.locator("#nav-toggle").isVisible()).toBe(false);
+			// On desktop the toggle now collapses the nav instead of disappearing.
+			expect(await page.locator("#nav-toggle").isVisible()).toBe(true);
+
+			await page.locator("#nav-toggle").click();
+			expect(await page.locator("#docs-sidebar").isVisible()).toBe(false);
+			// The choice survives a reload.
+			await page.reload();
+			await page.waitForSelector("#page-content h1");
+			expect(await page.locator("#docs-sidebar").isVisible()).toBe(false);
+			await page.locator("#nav-toggle").click();
+			expect(await page.locator("#docs-sidebar").isVisible()).toBe(true);
 		} finally {
 			await browser.close();
 			await server.close();

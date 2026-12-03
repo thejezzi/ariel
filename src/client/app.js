@@ -10,6 +10,7 @@ const state = {
 // routes live in the hash and page data comes from this object.
 const staticData = window.__DOCS_DATA__ || null;
 const THEME_STORAGE_KEY = "docs-renderer-theme";
+const NAV_STORAGE_KEY = "docs-renderer-nav";
 const WIDTH_STORAGE_KEY = "docs-renderer-width";
 const WIDTHS = ["compact", "expanded"];
 const RELOAD_MODE_STORAGE_KEY = "docs-renderer-reload-mode";
@@ -2232,8 +2233,26 @@ function setNavigationOpen(open) {
 	}
 }
 
+const isWideViewport = window.matchMedia("(min-width: 64rem)");
+
+// Desktop: the nav starts visible and collapses away. Mobile: it starts hidden
+// and opens as an overlay, which setNavigationOpen already handles.
+function setNavCollapsed(collapsed) {
+	document.documentElement.classList.toggle("nav-collapsed", collapsed);
+	localStorage.setItem(NAV_STORAGE_KEY, collapsed ? "collapsed" : "open");
+	document
+		.getElementById("nav-toggle")
+		?.setAttribute("aria-expanded", String(!collapsed));
+}
+
 function initNavigation() {
+	if (isWideViewport.matches && localStorage.getItem(NAV_STORAGE_KEY) === "collapsed")
+		setNavCollapsed(true);
 	document.getElementById("nav-toggle")?.addEventListener("click", () => {
+		if (isWideViewport.matches) {
+			setNavCollapsed(!document.documentElement.classList.contains("nav-collapsed"));
+			return;
+		}
 		setNavigationOpen(!document.querySelector(".app-layout")?.classList.contains("nav-open"));
 	});
 	document.addEventListener("keydown", (event) => {
@@ -2346,25 +2365,28 @@ window.addEventListener("hashchange", () => {
 });
 
 function initSettings() {
-	const dialog = document.getElementById("settings-dialog");
+	const menu = document.getElementById("settings-menu");
 	const trigger = document.getElementById("settings-trigger");
-	if (!dialog || !trigger) return;
+	if (!menu || !trigger) return;
 
-	const open = () => {
-		if (typeof dialog.showModal === "function") dialog.showModal();
-		else dialog.setAttribute("open", "open");
+	const setOpen = (open) => {
+		menu.hidden = !open;
+		trigger.setAttribute("aria-expanded", String(open));
 	};
-	trigger.addEventListener("click", open);
-	document.getElementById("settings-close")?.addEventListener("click", () => dialog.close());
-	dialog.addEventListener("click", (event) => {
-		// A click on the backdrop lands outside the panel, so it closes the menu.
-		if (event.target === dialog) dialog.close();
+	trigger.addEventListener("click", () => setOpen(menu.hidden));
+	document.addEventListener("click", (event) => {
+		if (menu.hidden) return;
+		if (event.target.closest("#settings-menu, #settings-trigger")) return;
+		setOpen(false);
 	});
 	window.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && !menu.hidden) {
+			setOpen(false);
+			return;
+		}
 		if (event.key === "," && (event.metaKey || event.ctrlKey)) {
 			event.preventDefault();
-			if (dialog.open) dialog.close();
-			else open();
+			setOpen(menu.hidden);
 		}
 	});
 }

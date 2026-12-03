@@ -287,6 +287,8 @@ const answer = 42;
 				);
 			}
 
+			await page.locator("#settings-trigger").click();
+			await page.waitForSelector("#settings-menu:not([hidden])");
 			await page.locator("#review-overview").click();
 			await page.waitForSelector(".review-overview-item");
 			expect(await page.locator(".review-overview-item").count()).toBe(4);
@@ -296,6 +298,8 @@ const answer = 42;
 			await page.locator(".review-overview-source").first().click();
 			await page.waitForSelector("#page-content table");
 			expect(page.url().endsWith("/README")).toBe(true);
+			await page.locator("#settings-trigger").click();
+			await page.waitForSelector("#settings-menu:not([hidden])");
 			await page.locator("#review-overview").click();
 			await page.waitForSelector(".review-overview-item");
 			await page.locator(".review-overview-delete").first().click();

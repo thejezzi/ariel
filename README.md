@@ -77,7 +77,8 @@ node dist/cli.js render docs.html --exclude drafts
 
 ## Settings
 
-The sidebar footer has a **Settings** button (`⌘,`) that holds every control:
+A small gear button at the bottom of the nav opens the **Settings** menu
+(`⌘,`), which holds every control:
 
 - **Review mode** — off by default. Switching it on enables commenting on selected
   text, tables, images, code blocks and diagrams, plus the overview and the
@@ -109,6 +110,10 @@ With the flag there are three modes:
 - **Off** — changes are ignored.
 
 The choice is stored in `localStorage` under `docs-renderer-reload-mode`.
+
+The **Menu** button next to the breadcrumbs collapses the whole nav so the
+content takes its column; the choice is remembered under
+`docs-renderer-nav`. On a phone the same button opens the nav as an overlay.
 
 Pick a port explicitly:
 

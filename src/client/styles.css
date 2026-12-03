@@ -253,7 +253,7 @@
   .theme-sublime .app-sidebar {@apply border-[#3e3d32] lg:border-r-[#3e3d32];}
 
   .app-sidebar-footer {
-    @apply mt-8 flex flex-col gap-1 border-t border-slate-200 pt-4 dark:border-slate-800 lg:mt-4 lg:shrink-0;
+    @apply relative mt-8 flex flex-col gap-1 border-t border-slate-200 pt-4 dark:border-slate-800 lg:mt-4 lg:shrink-0;
   }
 
   .theme-dracula .app-sidebar-footer {@apply border-[#44475a];}
@@ -261,8 +261,12 @@
   .theme-catppuccin .app-sidebar-footer {@apply border-[#313244];}
   .theme-sublime .app-sidebar-footer {@apply border-[#3e3d32];}
 
+  .settings-bar {
+    @apply flex justify-end;
+  }
+
   .settings-trigger {
-    @apply flex w-full items-center rounded-md border px-3 py-1.5 text-sm font-medium transition;
+    @apply flex size-8 items-center justify-center rounded-md border transition;
     border-color: var(--app-border);
     color: var(--app-muted);
   }
@@ -272,28 +276,24 @@
     color: var(--app-strong);
   }
 
-  .settings-dialog {
-    @apply fixed z-50 m-0 w-[22rem] max-w-[92vw] rounded-xl border p-0 shadow-2xl;
-    max-height: calc(100vh - 1rem);
+  .settings-trigger svg {
+    @apply size-4;
+  }
+
+  /* Opens upward from the gear at the bottom of the nav. */
+  .settings-menu {
+    @apply absolute bottom-full right-0 z-50 mb-2 flex w-[17rem] max-w-[80vw] flex-col gap-0.5 rounded-xl border p-2 shadow-xl;
     border-color: var(--app-border);
     background-color: var(--app-bg);
     color: var(--app-fg);
   }
 
-  .settings-dialog::backdrop {
-    background-color: rgb(2 6 23 / 0.6);
+  .settings-menu[hidden] {
+    display: none;
   }
 
-  .settings-panel {
-    @apply flex flex-col gap-1 p-4;
-  }
-
-  .settings-header {
-    @apply mb-2 flex items-center justify-between;
-  }
-
-  .settings-title {
-    @apply text-sm font-semibold;
+  .settings-menu .app-theme-label {
+    @apply rounded-md;
   }
 
   .app-main {
@@ -340,7 +340,7 @@
   }
 
   .nav-toggle {
-    @apply inline-flex h-9 shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium lg:hidden;
+    @apply inline-flex h-9 shrink-0 items-center justify-center rounded-md border px-3 text-sm font-medium;
     border-color: var(--app-border);
     color: var(--app-muted);
     background-color: var(--app-bg);
@@ -389,6 +389,24 @@
   html.width-expanded .app-main-inner,
   html.width-expanded .doc-prose {
     max-width: none;
+  }
+
+  /* Collapsed nav: the sidebar goes away on desktop and the content takes its
+     column. Must come after the width rules so both combined keep working. */
+  @media (min-width: 64rem) {
+    html.nav-collapsed .app-layout {
+      grid-template-columns: minmax(0, 1fr) 260px;
+    }
+
+    html.nav-collapsed .app-sidebar {
+      display: none;
+    }
+  }
+
+  @media (min-width: 96rem) {
+    html.nav-collapsed .app-layout {
+      grid-template-columns: minmax(0, 1fr) 280px;
+    }
   }
 
   .doc-prose {
@@ -1065,13 +1083,9 @@
     @apply block;
   }
 
-  /* The footer rows are stacked label/control pairs; keep them off each other. */
-  .review-controls {
-    @apply flex flex-col gap-1;
-  }
-
   .review-actions:not([hidden]) {
-    @apply flex flex-col gap-1;
+    @apply flex flex-col gap-0.5 border-b pb-1;
+    border-color: var(--app-border);
   }
 
   .review-actions[hidden],
