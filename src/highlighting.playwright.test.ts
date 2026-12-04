@@ -49,23 +49,13 @@ async function openSearchResult(theme: string) {
 // The measured styles are opaque RGB colors. Reading the channels directly is
 // deterministic; a canvas pixel probe occasionally returned a stale pixel.
 async function contrast(page: import("playwright").Page, selector: string) {
-	const locator = page.locator(selector).first();
-	await locator.waitFor();
-	await page.waitForFunction((target) => {
+	// Resolve, read and compute in one poll: a detached or just-replaced node
+	// reports empty colors, which would otherwise be measured as a false failure.
+	const handle = await page.waitForFunction((target) => {
 		const element = document.querySelector(target);
-		if (!element) return false;
-		const style = getComputedStyle(element);
-		return style.color !== "" && style.backgroundColor !== "";
-	}, selector);
-	return locator.evaluate((element) => {
+		if (!element?.isConnected) return null;
 		const parse = (color: string) => {
-			if (!color.startsWith("rgb"))
-				throw new Error(JSON.stringify({
-					color,
-					foreground: style.color,
-					background: style.backgroundColor,
-					html: element.outerHTML.slice(0, 180),
-				}));
+			if (!color.startsWith("rgb")) return null;
 			const [r, g, b] = color.match(/[\d.]+/g)!.map(Number);
 			return { r, g, b };
 		};
@@ -79,9 +69,11 @@ async function contrast(page: import("playwright").Page, selector: string) {
 		const style = getComputedStyle(element);
 		const foreground = parse(style.color);
 		const background = parse(style.backgroundColor);
+		if (!foreground || !background) return null;
 		const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
 		return (light + 0.05) / (dark + 0.05);
-	});
+	}, selector);
+	return handle.jsonValue() as Promise<number>;
 }
 
 describe("search and anchor highlighting", () => {
