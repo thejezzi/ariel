@@ -75,6 +75,8 @@ export async function startServer(options: StartServerOptions) {
 
 	let cachedSite: Awaited<ReturnType<typeof buildSiteData>> | null = null;
 	let cachedPages: Awaited<ReturnType<typeof renderDocument>>[] | null = null;
+	// Routes in the tree that failed to render. They still exist for link checks.
+	let failedRoutes: string[] = [];
 	let pageCache = new Map<string, Awaited<ReturnType<typeof renderDocument>>>();
 	let watchers: Array<{ close: () => void }> = [];
 	const sseClients = new Set<express.Response>();
@@ -87,6 +89,7 @@ export async function startServer(options: StartServerOptions) {
 	function invalidateCache() {
 		cachedSite = null;
 		cachedPages = null;
+		failedRoutes = [];
 		pageCache = new Map();
 	}
 
@@ -212,8 +215,28 @@ export async function startServer(options: StartServerOptions) {
 			}
 		};
 		walk(nextSite.tree);
-		cachedPages = await Promise.all(
-			fileNodes.map((item) => getRenderedPage(item.filePath, item.routePath)),
+		// One page that fails to compile must not take the whole site down: the
+		// search index and the broken-link pass render every page, so a single
+		// throw used to fail both endpoints and leave search with no documents.
+		const rendered = await Promise.all(
+			fileNodes.map(async (item) => {
+				try {
+					return await getRenderedPage(item.filePath, item.routePath);
+				} catch (error) {
+					console.error(
+						`Could not render ${item.routePath}: ${
+							error instanceof Error ? error.message : String(error)
+						}`,
+					);
+					return null;
+				}
+			}),
+		);
+		failedRoutes = fileNodes
+			.filter((_, index) => rendered[index] === null)
+			.map((item) => item.routePath);
+		cachedPages = rendered.filter(
+			(page): page is NonNullable<typeof page> => page !== null,
 		);
 		return cachedPages;
 	}
@@ -276,7 +299,7 @@ export async function startServer(options: StartServerOptions) {
 			res.json({
 				site: payload.site,
 				resolvedRoutePath: page.routePath,
-				page: annotateBrokenLinks(page, pages),
+				page: annotateBrokenLinks(page, pages, failedRoutes),
 			});
 		} catch (error) {
 			next(error);

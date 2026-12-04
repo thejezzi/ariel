@@ -25,8 +25,17 @@ function resolveHrefTarget(href: string, currentRoutePath: string): { routePath:
   return { routePath: pathPart.replace(/^\/+/, '').replace(/\/+$/, ''), hash: normalizeHash(hash) };
 }
 
-export function annotateBrokenLinks(page: PageData, pages: LinkablePage[]): PageData {
+export function annotateBrokenLinks(
+  page: PageData,
+  pages: LinkablePage[],
+  // Routes that exist in the tree but could not be rendered. They still count as
+  // present, so a page that fails to compile does not mark every link to it.
+  existingRoutes: string[] = [],
+): PageData {
   const pageMap = new Map(pages.map((item) => [item.routePath, item]));
+  for (const routePath of existingRoutes) {
+    if (!pageMap.has(routePath)) pageMap.set(routePath, { routePath, tableOfContents: [] });
+  }
 
   const html = page.html.replace(/<a([^>]*?)href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g, (match, before: string, href: string, after: string, inner: string) => {
     const target = resolveHrefTarget(href, page.routePath);
@@ -39,8 +48,11 @@ export function annotateBrokenLinks(page: PageData, pages: LinkablePage[]): Page
       error = 'missing-page';
     } else if (target.hash) {
       const knownAnchorIds = targetPage.anchorIds?.length ? targetPage.anchorIds : targetPage.tableOfContents.map((entry) => entry.id);
-      const hasAnchor = knownAnchorIds.some((id) => normalizeHash(id) === target.hash);
-      if (!hasAnchor) error = 'missing-anchor';
+      // A page that could not be rendered has no anchors to compare against.
+      if (knownAnchorIds.length) {
+        const hasAnchor = knownAnchorIds.some((id) => normalizeHash(id) === target.hash);
+        if (!hasAnchor) error = 'missing-anchor';
+      }
     }
 
     if (!error) return match;

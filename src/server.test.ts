@@ -392,3 +392,48 @@ describe("startServer logo config", () => {
 		}
 	});
 });
+
+describe("one unrenderable page", () => {
+	// The search index and the broken-link pass render every page, so a single
+	// MDX/HTML parse error used to fail both endpoints and leave search with no
+	// documents at all — the UI looked like search and its shortcuts were dead.
+	it("is skipped instead of taking the search index and link check down", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(
+			path.join(root, "README.md"),
+			"# Home\n\n[Working](./working.md)\n\n[Broken](./broken.mdx)\n\n[Broken heading](./broken.mdx#some-heading)\n\n[Gone](./gone.md)\n",
+		);
+		await fs.writeFile(path.join(root, "working.md"), "# Working page\n\nSome text.\n");
+		// An unclosed <pre> inside raw HTML: MDX refuses to compile the file.
+		await fs.writeFile(
+			path.join(root, "broken.mdx"),
+			"# Broken\n\n<pre>unclosed\n\nmore text\n",
+		);
+
+		const server = await startServer({ docsDir: root, port: 0 });
+		try {
+			const indexResponse = await fetch(
+				`http://127.0.0.1:${server.port}/api/search-index`,
+			);
+			expect(indexResponse.status).toBe(200);
+			const documents = (await indexResponse.json()) as Array<{ id: string }>;
+			expect(documents.map((doc) => doc.id)).toEqual(
+				expect.arrayContaining(["README", "working"]),
+			);
+			expect(documents.map((doc) => doc.id)).not.toContain("broken");
+
+			// The broken file is not reported as a missing page or anchor: it
+			// exists, it just could not be rendered.
+			const pageResponse = await fetch(
+				`http://127.0.0.1:${server.port}/api/page-processed/README`,
+			);
+			expect(pageResponse.status).toBe(200);
+			const { page } = (await pageResponse.json()) as { page: { html: string } };
+			expect(page.html).not.toMatch(/href="[^"]*broken[^"]*"[^>]*data-link-error/);
+			// A page that really is absent is still marked.
+			expect(page.html).toMatch(/href="[^"]*gone[^"]*"[^>]*data-link-error="missing-page"/);
+		} finally {
+			await server.close();
+		}
+	});
+});
