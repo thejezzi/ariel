@@ -5,18 +5,20 @@ Local documentation renderer for a simple `docs/` folder.
 ## Features
 
 - Markdown and MDX support
-- Mermaid diagrams
-- Expandable tables and diagrams for wide content
-- Syntax highlighting
-- Sidebar tree from directory structure
+- Mermaid diagrams, with an expand toggle and a fullscreen view with zoom
+- Expandable tables for wide content
+- Syntax highlighting with a copy button per code block
+- Sidebar tree from directory structure, collapsible into a narrow rail
 - `.order` files for explicit ordering
 - Start page resolved from the highest-level `README.md`
 - Local full-text search with keyboard shortcuts and in-page match navigation
+- Hover previews for internal links (target page, heading, excerpt)
 - Static HTML export for offline reading (`docs-renderer render`)
 - Settings menu for review mode, live reload, page width and theme
 - Live updates behind `--watcher`: a save swaps the page in place, keeping your scroll position
 - GitHub-style admonitions such as `> [!NOTE]`
 - Broken internal link warnings with inline indicators
+- Custom logo via `ariel.config.json`
 - CLI starts a local webserver and opens the browser
 
 ## Install
@@ -27,11 +29,18 @@ npm install
 
 ## Use
 
-If your current folder contains `./docs`, just run:
+If your current folder contains `./docs` and no Markdown of its own, just run:
 
 ```bash
 npm run build
 node dist/cli.js
+```
+
+A folder that has documentation at its root is served as-is instead, so point
+the CLI at the subfolder explicitly:
+
+```bash
+node dist/cli.js ./docs
 ```
 
 You can also point it at either:
@@ -77,8 +86,8 @@ node dist/cli.js render docs.html --exclude drafts
 
 ## Settings
 
-The slider button at the bottom right of the nav opens the **Settings** menu
-(`⌘,`), which holds every control:
+The button next to the collapse toggle at the bottom of the nav opens the
+**Settings** menu (`Cmd/Ctrl+,`), which holds every control:
 
 - **Review mode** — off by default. Switching it on enables commenting on selected
   text, tables, images, code blocks and diagrams, plus the overview and the
@@ -87,6 +96,9 @@ The slider button at the bottom right of the nav opens the **Settings** menu
 - **Width** — Compact keeps the reading column, Expanded drops the width caps so
   the text grows up to the "On this page" column. Stored under `docs-renderer-width`.
 - **Theme** — System, Light, Dark, Dracula, Tokyo Night, Catppuccin, Sublime.
+  Stored under `docs-renderer-theme`.
+
+Clicking the logo at the top of the nav jumps to the start page.
 
 ## Live reload
 
@@ -139,8 +151,8 @@ node dist/cli.js render my-docs.html my/project/with/docs
 node dist/cli.js render my-docs.html docs/guides/install.md   # single file
 ```
 
-The file is self-contained: CSS, the app, every page, the search index and
-local images are inlined, so there is no `assets/` folder and nothing to
+The file is self-contained: CSS, the app, every page, the search index, local
+images and the logo are inlined, so there is no `assets/` folder and nothing to
 download. Navigation uses `#/route` links, and the Mermaid build is inlined on
 first export (cached under `~/.cache/docs-renderer`) so diagrams also work
 without a network. Opening the file directly works; review mode, live reload
@@ -217,16 +229,15 @@ Installed locally:
 npm run mcp:playwright
 ```
 
-It exposes an MCP endpoint at:
+It exposes an MCP endpoint at `http://localhost:8931/mcp`. A client config looks
+like this:
 
-```txt
-http://localhost:8931/mcp
-```
-
-Example client config is in:
-
-```txt
-MCP.playwright.example.json
+```json
+{
+  "mcpServers": {
+    "playwright": { "url": "http://localhost:8931/mcp" }
+  }
+}
 ```
 
 ## Global-ish local execution
@@ -276,3 +287,20 @@ Only localhost browsers may use it. Run with `playwright` installed if a service
   Playwright; Safari and Chromium forks without a channel fall back to Chrome.
 - If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
   Use it to register custom elements for MDX pages.
+
+## Logo (optional)
+
+By default, ariel shows its own logo at the top of the sidebar. To use a custom logo, add
+`ariel.config.json` to your docs folder with a path relative to that folder:
+
+```json
+{
+  "logo": "assets/logo.svg"
+}
+```
+
+Both the local server and the static HTML export pick it up automatically. Paths that
+resolve outside the docs folder, or do not point at a file, are ignored and the bundled
+logo stays. `.svg`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp`, `.avif` and `.ico` work; the
+export inlines the file as a data URL, so a custom logo needs no `assets/` folder either.
+The logo is a button that jumps to the start page.

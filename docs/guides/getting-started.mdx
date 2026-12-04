@@ -4,9 +4,9 @@ title: Getting Started
 
 # Getting Started
 
-This page demonstrates MDX + Markdown mixed content.
+This page mixes Markdown and MDX to show what ariel can render.
 
-## Install
+## Install and run
 
 ```bash
 npm install
@@ -14,27 +14,45 @@ npm run build
 node dist/cli.js . --port 4608
 ```
 
+Without `--port` ariel uses `3232`, and picks a free port when it is busy.
+
 ## Verify routing
 
-Open:
+Open these routes:
 
-- `/README`
-- `/guides/getting-started`
-- `/reference/configuration`
+- `/README` — the start page (the topmost `README.md` in the tree)
+- `/guides/getting-started` — this page
+- `/reference/configuration` — the config reference
+
+Routes follow the file tree, without the extension. A folder route opens its
+first page, so `/reference` lands on the first reference page.
 
 ## Inline MDX block
+
+MDX lets a page drop in JSX directly:
 
 <div style={{padding:'12px 14px', border:'1px solid #2e2e30', borderRadius:'8px'}}>
   This callout is rendered from <strong>MDX JSX</strong>.
 </div>
 
-## Admonition example
+## Admonitions
 
 > [!NOTE]
 > Ariel supports GitHub-style admonitions.
 
 > [!WARNING]
 > Broken internal links are marked inline.
+
+## Tables and code
+
+Tables get an **Expand** button when they are wider than the reading column,
+and every code block gets a copy button:
+
+| option | default | effect |
+|---|---|---|
+| `--port` | `3232` | preferred port; falls back to a free one |
+| `--watcher` | off | push changes to open pages |
+| `--exclude` | none | leave files or folders out, repeatable |
 
 ## Broken link example
 

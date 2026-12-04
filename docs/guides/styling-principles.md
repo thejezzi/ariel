@@ -4,26 +4,47 @@ A good docs layout is optimized for reading speed, not decoration.
 
 ## Rules of thumb
 
-### 1. Keep type scale tight
+### 1. Keep the type scale tight
 
-Use 4–5 sizes across the whole UI:
+Four sizes carry the whole UI:
 
-| token | typical use |
+| size | use |
 |---|---|
-| sm | labels, metadata |
-| base | body text |
-| lg | section headings |
-| xl | page heading |
+| 11–13px | labels, metadata, breadcrumbs |
+| 14px (`text-sm`) | nav entries, settings, controls |
+| 17px | body text |
+| 2rem | the page `h1` |
+
+Sections step down from there: `h2` at 1.5rem, `h3` at 1.25rem.
 
 ### 2. Prefer structure over effects
 
-- separators > cards everywhere
-- neutral spacing > giant container gaps
-- consistent rhythm > visual surprises
+- separators beat cards
+- neutral spacing beats giant container gaps
+- one consistent rhythm beats visual surprises
 
 ### 3. Optimize for scanability
 
 - short paragraphs
 - visible section headings
 - predictable nav labels
-- stable table of contents
+- a stable "On this page" column
+
+### 4. Let the reader take space
+
+The reading column is capped at roughly 70 characters. Anything wider — tables,
+diagrams — gets an **Expand** toggle that breaks out to the full main column, so
+the prose stays readable and the wide artifact still fits.
+
+### 5. Color lives in tokens
+
+Every themed color is a CSS variable (`--app-bg`, `--app-border`, …) set once per
+theme in `src/client/styles.css`. Components never hardcode a palette color, so
+adding a theme is a token block, not a refactor. See
+[Theme Customization](../guides/theme-customization.md).
+
+### 6. Quiet links
+
+Body links rely on color at rest and underline on hover, which keeps long
+paragraphs calm while staying discoverable. Internal links also preview their
+target on hover: path, page title, heading and a short excerpt.
