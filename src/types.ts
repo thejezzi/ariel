@@ -39,5 +39,6 @@ export interface SearchDocument {
   title: string;
   routePath: string;
   headings: string[];
+  tableOfContents: Array<{ text: string; id: string }>;
   bodyText: string;
 }

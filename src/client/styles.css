@@ -179,12 +179,14 @@
 
   .search-highlight {
     @apply rounded px-0.5;
-    background-color: color-mix(in srgb, #facc15 55%, transparent);
-    color: inherit;
+    background-color: var(--app-highlight-bg);
+    color: var(--app-highlight-fg);
   }
 
   .search-highlight-current {
-    background-color: #facc15;
+    background-color: var(--app-highlight-current-bg);
+    color: var(--app-highlight-fg);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-highlight-current-bg) 55%, transparent);
   }
 
   .search-highlight-body {
@@ -937,6 +939,9 @@
     --app-link: #0369a1;
     --app-link-hover: #075985;
     --app-accent: #0f172a;
+    --app-highlight-bg: #fef08a;
+    --app-highlight-fg: #713f12;
+    --app-highlight-current-bg: #facc15;
   }
 
   html.dark {
@@ -953,6 +958,9 @@
     --app-link: #93c5fd;
     --app-link-hover: #bfdbfe;
     --app-accent: #e2e8f0;
+    --app-highlight-bg: #fde68a;
+    --app-highlight-fg: #451a03;
+    --app-highlight-current-bg: #fbbf24;
   }
 
   html.theme-dracula {
@@ -969,6 +977,9 @@
     --app-link: #8be9fd;
     --app-link-hover: #ff79c6;
     --app-accent: #bd93f9;
+    --app-highlight-bg: #f1fa8c;
+    --app-highlight-fg: #282a36;
+    --app-highlight-current-bg: #d8dc65;
   }
 
   html.theme-tokyo-night {
@@ -985,6 +996,9 @@
     --app-link: #7dcfff;
     --app-link-hover: #bb9af7;
     --app-accent: #7aa2f7;
+    --app-highlight-bg: #e0af68;
+    --app-highlight-fg: #1a1b26;
+    --app-highlight-current-bg: #ff9e64;
   }
 
   html.theme-catppuccin {
@@ -1001,6 +1015,9 @@
     --app-link: #89b4fa;
     --app-link-hover: #cba6f7;
     --app-accent: #f5c2e7;
+    --app-highlight-bg: #f9e2af;
+    --app-highlight-fg: #1e1e2e;
+    --app-highlight-current-bg: #fab387;
   }
 
   html.theme-sublime {
@@ -1017,6 +1034,9 @@
     --app-link: #66d9ef;
     --app-link-hover: #fd971f;
     --app-accent: #a6e22e;
+    --app-highlight-bg: #e6db74;
+    --app-highlight-fg: #272822;
+    --app-highlight-current-bg: #fd971f;
   }
 
   body {
@@ -1224,6 +1244,38 @@
 
   .review-target-flash {
     background-color: color-mix(in srgb, #38bdf8 18%, transparent);
+  }
+
+  /* A ring marks the anchor without tinting the text's background. That keeps
+     the heading's original contrast in every theme, unlike a translucent fill. */
+  .anchor-target-flash {
+    border-radius: 0.375rem;
+    background-color: var(--app-bg);
+    box-shadow: 0 0 0 0.25rem var(--app-highlight-current-bg);
+    animation: anchor-target-flash 1.8s ease-out;
+  }
+
+  @keyframes anchor-target-flash {
+    0% {
+      background-color: var(--app-bg);
+      box-shadow: 0 0 0 0.25rem var(--app-highlight-current-bg);
+    }
+
+    60% {
+      background-color: var(--app-bg);
+      box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--app-highlight-current-bg) 60%, transparent);
+    }
+
+    100% {
+      background-color: transparent;
+      box-shadow: 0 0 0 0.25rem transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .anchor-target-flash {
+      animation: none;
+    }
   }
 
   .review-on .review-element {

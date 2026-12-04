@@ -5,6 +5,7 @@ export interface SearchDocument {
   title: string;
   routePath: string;
   headings: string[];
+  tableOfContents: Array<{ text: string; id: string }>;
   bodyText: string;
 }
 
@@ -29,7 +30,7 @@ export function htmlToPlainText(html: string): string {
     .trim();
 }
 
-export function buildSearchDocuments(site: { tree: DocNode[] }, pages: Array<{ routePath: string; title: string; html: string; tableOfContents: Array<{ text: string }> }>): SearchDocument[] {
+export function buildSearchDocuments(site: { tree: DocNode[] }, pages: Array<{ routePath: string; title: string; html: string; tableOfContents: Array<{ text: string; id: string }> }>): SearchDocument[] {
   const files = new Set(flattenFiles(site.tree).map((node) => node.routePath));
 
   return pages
@@ -39,6 +40,7 @@ export function buildSearchDocuments(site: { tree: DocNode[] }, pages: Array<{ r
       title: page.title,
       routePath: page.routePath,
       headings: page.tableOfContents.map((entry) => entry.text),
+      tableOfContents: page.tableOfContents.map(({ text, id }) => ({ text, id })),
       bodyText: htmlToPlainText(page.html),
     }));
 }

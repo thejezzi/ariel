@@ -1062,7 +1062,26 @@ function scrollToHash(hash) {
 
 	target.scrollIntoView({ block: "start", behavior: "auto" });
 	setActiveTocLink(id);
+	flashAnchorTarget(target);
 	return true;
+}
+
+// An anchor link names a specific heading or block. Briefly show that target so
+// the jump is visible even when the page does not otherwise change much.
+let anchorFlashTimer = null;
+
+function flashAnchorTarget(target) {
+	clearTimeout(anchorFlashTimer);
+	document.querySelectorAll(".anchor-target-flash").forEach((element) => {
+		element.classList.remove("anchor-target-flash");
+	});
+	// Re-adding the class in the same frame still animates, because a different
+	// element usually carries it. Restarting on the same element needs a reflow.
+	void target.offsetWidth;
+	target.classList.add("anchor-target-flash");
+	anchorFlashTimer = setTimeout(() => {
+		target.classList.remove("anchor-target-flash");
+	}, 1800);
 }
 
 function renderToc(entries) {

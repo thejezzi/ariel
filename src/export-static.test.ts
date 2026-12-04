@@ -150,6 +150,34 @@ describe("static export", () => {
 		}
 	});
 
+	it("flashes the target of an anchor link", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nRead the [setup guide](guides/install.md#setup).\n",
+			"guides/install.md":
+				"# Install\n\nIntro.\n\n## Setup\n\nWidget setup instructions.\n\n## Other\n\nMore text.\n",
+		});
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForSelector("#page-content h1");
+
+			await page.locator('#page-content a[href="#/guides/install#setup"]').click();
+			await page.waitForSelector("#setup.anchor-target-flash");
+			expect(
+				await page.locator("#setup").evaluate((element) => getComputedStyle(element).animationName),
+			).toBe("anchor-target-flash");
+
+			// In-page anchor links give the same feedback, not only search results.
+			await page.locator('#page-toc a[href$="#other"]').click();
+			await page.waitForSelector("#other.anchor-target-flash");
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("finds fuzzy matches and highlights the matched word", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nIntro text.\n",
