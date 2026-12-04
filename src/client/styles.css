@@ -686,6 +686,35 @@
     @apply m-0 w-full;
   }
 
+  /* A fixed copy of a table header, shown while the real one is above the
+     viewport. JS sets left/width and mirrors the horizontal scroll. It carries
+     .doc-prose too, so the copied cells inherit the exact prose metrics. */
+  .table-sticky-head {
+    @apply fixed z-30 overflow-hidden border-x border-t;
+    top: 0;
+    max-width: none;
+    margin: 0;
+    border-color: var(--app-border);
+    background-color: var(--app-code-bg);
+    pointer-events: none;
+  }
+
+  .table-sticky-head[hidden] {
+    display: none;
+  }
+
+  .table-sticky-head > table {
+    @apply m-0;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  .table-sticky-head thead th {
+    border-bottom: 1px solid var(--app-border);
+    background-color: var(--app-code-bg);
+  }
+
   .doc-prose :is(th, td) {
     @apply px-3.5 py-2.5;
   }
@@ -937,6 +966,41 @@
     @apply flex flex-1 items-center justify-center overflow-hidden p-4;
     cursor: grab;
     touch-action: none;
+  }
+
+  /* A table is read by scrolling, not by zooming: the body becomes the scroll
+     container and the header pins to its top. */
+  .media-dialog[data-mode="scroll"] .media-dialog-body {
+    @apply block cursor-auto p-0;
+    overflow: auto;
+  }
+
+  .media-dialog[data-mode="scroll"] .media-dialog-body > table {
+    @apply m-0 w-full;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .media-dialog[data-mode="scroll"] :is(th, td) {
+    @apply px-3.5 py-2.5 text-left align-top;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  /* A scrolling table is not zoomed, so the zoom controls would do nothing. */
+  .media-dialog[data-mode="scroll"] [data-zoom-action] {
+    display: none;
+  }
+
+  .media-dialog[data-mode="scroll"] th {
+    @apply font-semibold;
+    border-bottom: 1px solid var(--app-border);
+    background-color: var(--app-code-bg);
+  }
+
+  .media-dialog[data-mode="scroll"] thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   .media-zoomed {
@@ -1519,6 +1583,7 @@
   .review-badge,
   .search-highlight-controls,
   .media-actions,
+  .table-sticky-head,
   .review-bars {
     display: none !important;
   }

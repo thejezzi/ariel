@@ -46,13 +46,15 @@ MDX lets a page drop in JSX directly:
 ## Tables, images and code
 
 Wide tables get an **Expand** button that breaks them out to the full main
-column. A paragraph that holds only an image does the same, and both images and
-diagrams add **Fullscreen** — a full-viewport view you can zoom and pan. Code
-blocks get a copy button:
+column, and **Fullscreen** — a full-viewport view where the header stays pinned
+while you scroll the rows. A long table also keeps its header on screen inside
+the page once it scrolls past the top. A paragraph that holds only an image
+expands the same way, and images and diagrams add **Fullscreen** with zoom and
+pan. Code blocks get a copy button:
 
 | element | actions |
 |---|---|
-| table | Expand |
+| table | Expand, Fullscreen, pinned header |
 | standalone image | Expand, Fullscreen |
 | Mermaid diagram | Expand, Fullscreen |
 | code block | Copy |

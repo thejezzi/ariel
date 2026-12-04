@@ -36,10 +36,14 @@ The reading column is capped at roughly 70 characters. Anything wider — tables
 diagrams, standalone images — gets an **Expand** toggle that breaks out to the
 full main column, so the prose stays readable and the wide artifact still fits.
 Diagrams and images additionally open **Fullscreen**, where they can be zoomed
-and panned.
+and panned; a table opens there as a scrolling view with its header pinned.
 
 On the expanded page width the reading column is already gone, so there is
 nothing left to break out into and the **Expand** control is hidden.
+
+A long table also pins its header inside the page: once the header scrolls out
+of view, a fixed copy stands in at the top of the window and follows the table's
+horizontal scroll, so the column labels stay readable.
 
 ### 5. Color lives in tokens
 

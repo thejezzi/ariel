@@ -1239,6 +1239,8 @@ function ensureMediaDialog() {
 	dialog.addEventListener("click", (event) => {
 		if (event.target === dialog) dialog.close();
 	});
+	// The page may have scrolled behind the dialog; re-check once it is gone.
+	dialog.addEventListener("close", () => scheduleStickyHead());
 
 	dialog
 		.querySelector(".media-dialog-close")
@@ -1398,19 +1400,25 @@ async function renderExpandedMermaid(clone) {
 }
 
 // Fullscreen preview for any block media: a diagram renders again at the dialog
-// size, an image is simply shown large. Both pan and zoom.
-async function openMediaDialog(source, label) {
+// size, an image is simply shown large, both pan and zoom. A table is read by
+// scrolling instead, so it opens in a scrolling body with a pinned header.
+async function openMediaDialog(source, label, mode = "zoom") {
 	const dialog = ensureMediaDialog();
 	const body = dialog.querySelector(".media-dialog-body");
 	if (!body) return;
+	const scroll = mode === "scroll";
 
 	const title = dialog.querySelector(".media-dialog-title");
 	if (title) title.textContent = label;
 
+	// The page's fixed header copy would sit behind the dialog.
+	hideStickyHead();
+	dialog.dataset.mode = mode;
 	body.innerHTML = "";
+	body.scrollTop = 0;
 	const clone = source.cloneNode(true);
-	clone.classList.add("media-zoomed");
 	clone.removeAttribute("id");
+	if (!scroll) clone.classList.add("media-zoomed");
 	body.appendChild(clone);
 
 	if (typeof dialog.showModal === "function") {
@@ -1418,6 +1426,7 @@ async function openMediaDialog(source, label) {
 	} else {
 		dialog.setAttribute("open", "open");
 	}
+	if (scroll) return;
 
 	if (source.matches(".mermaid")) {
 		const rerendered = await renderExpandedMermaid(clone);
@@ -1460,7 +1469,7 @@ function addMediaActions(wrap, { source, label, fullscreen = false }) {
 		button.className = "media-action";
 		button.textContent = "Fullscreen";
 		button.addEventListener("click", () => {
-			openMediaDialog(source, label).catch(console.error);
+			openMediaDialog(source, label, fullscreen).catch(console.error);
 		});
 		actions.appendChild(button);
 	}
@@ -1480,7 +1489,7 @@ function enhanceMermaidBlocks() {
 		block.parentNode.insertBefore(wrap, block);
 		wrap.appendChild(block);
 
-		addMediaActions(wrap, { source: block, label: "Diagram", fullscreen: true });
+		addMediaActions(wrap, { source: block, label: "Diagram", fullscreen: "zoom" });
 	});
 }
 
@@ -1497,7 +1506,7 @@ function enhanceImages() {
 		addMediaActions(paragraph, {
 			source: img,
 			label: img.alt || "Image",
-			fullscreen: true,
+			fullscreen: "zoom",
 		});
 	});
 }
@@ -1594,8 +1603,108 @@ function enhanceTableExpandToggles() {
 	// Only top-level tables break out; nested ones stay inside their block.
 	document.querySelectorAll("#page-content > .table-scroll").forEach((wrap) => {
 		if (wrap.previousElementSibling?.classList.contains("media-actions")) return;
-		addMediaActions(wrap, { source: wrap.querySelector("table"), label: "Table" });
+		addMediaActions(wrap, {
+			source: wrap.querySelector("table"),
+			label: "Table",
+			fullscreen: "scroll",
+		});
 	});
+}
+
+// A table header cannot be pinned with CSS sticky: .table-scroll is a horizontal
+// scroll container, which bounds every sticky child. So a fixed copy of the
+// header stands in while the real one is above the viewport, mirroring the
+// table's horizontal scroll so the columns stay aligned.
+let stickyHead = null;
+let stickyCopyKey = "";
+let stickyFrame = 0;
+
+function stickyHeadElement() {
+	if (!stickyHead) {
+		stickyHead = document.createElement("div");
+		stickyHead.className = "table-sticky-head doc-prose";
+		// Decoration only: the real header stays in the document.
+		stickyHead.setAttribute("aria-hidden", "true");
+		stickyHead.hidden = true;
+		document.body.appendChild(stickyHead);
+	}
+	return stickyHead;
+}
+
+function hideStickyHead() {
+	// The next page needs its own header copy, not the previous table's.
+	stickyCopyKey = "";
+	if (stickyHead) stickyHead.hidden = true;
+}
+
+function activeStickyTable() {
+	for (const wrap of document.querySelectorAll("#page-content > .table-scroll")) {
+		const thead = wrap.querySelector("thead");
+		if (!thead) continue;
+		const headRect = thead.getBoundingClientRect();
+		const wrapRect = wrap.getBoundingClientRect();
+		// Gone above the viewport, but rows are still on screen.
+		if (headRect.bottom > 0 || wrapRect.bottom < headRect.height) continue;
+		return { wrap, thead, headRect, wrapRect };
+	}
+	return null;
+}
+
+function renderStickyHead() {
+	stickyFrame = 0;
+	// A preview dialog covers the page; nothing to pin behind it.
+	if (document.getElementById("media-dialog")?.open) {
+		hideStickyHead();
+		return;
+	}
+	const active = activeStickyTable();
+	if (!active) {
+		hideStickyHead();
+		return;
+	}
+
+	const { wrap, thead, wrapRect } = active;
+	const table = wrap.querySelector("table");
+	const widths = [...thead.rows[0].cells].map((cell) =>
+		Math.round(cell.getBoundingClientRect().width),
+	);
+	const head = stickyHeadElement();
+
+	// Rebuild only when the column layout changed; the position updates every frame.
+	const key = `${Math.round(wrapRect.width)}|${widths.join(",")}`;
+	if (key !== stickyCopyKey) {
+		stickyCopyKey = key;
+		const copy = document.createElement("table");
+		copy.className = "table-sticky-copy";
+		copy.style.width = `${table.getBoundingClientRect().width}px`;
+		const group = document.createElement("colgroup");
+		for (const width of widths) {
+			const col = document.createElement("col");
+			col.style.width = `${width}px`;
+			group.appendChild(col);
+		}
+		copy.append(group, thead.cloneNode(true));
+		head.replaceChildren(copy);
+	}
+
+	head.hidden = false;
+	// The copy's own left border sits on the wrapper's, so the cells line up.
+	head.style.left = `${wrapRect.left}px`;
+	head.style.width = `${wrap.clientWidth}px`;
+	head.firstElementChild.style.marginLeft = `${-wrap.scrollLeft}px`;
+}
+
+function scheduleStickyHead() {
+	if (stickyFrame) return;
+	stickyFrame = requestAnimationFrame(renderStickyHead);
+}
+
+function initStickyTableHeads() {
+	window.addEventListener("scroll", scheduleStickyHead, { passive: true });
+	window.addEventListener("resize", scheduleStickyHead);
+	// Scroll does not bubble, so a capture listener picks up the table's own
+	// horizontal scrolling too.
+	document.addEventListener("scroll", scheduleStickyHead, true);
 }
 
 function enhanceContent() {
@@ -1607,6 +1716,7 @@ function enhanceContent() {
 		wrapper.appendChild(table);
 	});
 
+	hideStickyHead();
 	enhanceTableExpandToggles();
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
@@ -1615,6 +1725,7 @@ function enhanceContent() {
 	enhanceReviewElements();
 	annotateCurrentPage();
 	hideSelectionToolbar();
+	scheduleStickyHead();
 }
 
 function setPageProcessingToast(
@@ -2101,6 +2212,7 @@ async function renderReviewOverview() {
 	renderToc([]);
 	document.getElementById("page-nav").innerHTML = "";
 	document.getElementById("review-bars").replaceChildren();
+	hideStickyHead();
 	hideSelectionToolbar();
 	document.getElementById("comment-dialog")?.close();
 
@@ -2452,6 +2564,7 @@ initSearch();
 initReview();
 initReload();
 initLinkPreview();
+initStickyTableHeads();
 // Images, diagrams and window resizes move blocks after the bars were drawn.
 new ResizeObserver(() => {
 	if (reviewState.enabled && state.page) drawReviewBars();

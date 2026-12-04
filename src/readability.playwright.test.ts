@@ -123,4 +123,84 @@ describe("readable documentation layout", () => {
 			await server.close();
 		}
 	});
+
+	it("pins a table header on scroll and opens the table fullscreen", async () => {
+		await fs.mkdir(root, { recursive: true });
+		const rows = Array.from(
+			{ length: 40 },
+			(_, index) => `| ${index} | value ${index} | more text ${index} | extra ${index} |`,
+		).join("\n");
+		await fs.writeFile(
+			path.join(root, "README.md"),
+			`# Tables\n\n| column one | column two | column three | column four |\n|---|---|---|---|\n${rows}\n`,
+		);
+		const server = await startServer({ docsDir: root, port: 0 });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.waitForSelector("#page-content table");
+
+			const head = page.locator(".table-sticky-head");
+			// Nothing to pin while the real header is on screen.
+			await expect(head.isVisible()).resolves.toBe(false);
+
+			// Scroll until the real header is above the viewport but rows remain.
+			const headerBottom = await page.evaluate(
+				() =>
+					document.querySelector("#page-content thead")!.getBoundingClientRect().bottom +
+					window.scrollY,
+			);
+			await page.mouse.wheel(0, headerBottom + 300);
+			await page.waitForSelector(".table-sticky-head:not([hidden])");
+
+			const geometry = await page.evaluate(() => {
+				const copy = document.querySelector(".table-sticky-head")!;
+				const thead = document.querySelector("#page-content thead")!;
+				const cells = (root: Element) =>
+					[...root.querySelectorAll("th")].map((cell) =>
+						Math.round(cell.getBoundingClientRect().width),
+					);
+				const left = (root: Element) =>
+					Math.round(root.querySelector("th")!.getBoundingClientRect().left);
+				return {
+					top: Math.round(copy.getBoundingClientRect().top),
+					copyCellLeft: left(copy),
+					realCellLeft: left(thead),
+					copyCells: cells(copy),
+					realCells: cells(thead),
+					font: getComputedStyle(copy.querySelector("th")!).fontSize,
+					realFont: getComputedStyle(thead.querySelector("th")!).fontSize,
+				};
+			});
+			expect(geometry.top).toBe(0);
+			// The copy has to line up with the table it stands in for.
+			expect(geometry.copyCellLeft).toBe(geometry.realCellLeft);
+			expect(geometry.copyCells).toEqual(geometry.realCells);
+			expect(geometry.font).toBe(geometry.realFont);
+
+			await page.getByRole("button", { name: "Fullscreen" }).click();
+			await page.waitForSelector("#media-dialog[open]");
+			expect(await page.getAttribute("#media-dialog", "data-mode")).toBe("scroll");
+
+			// In the dialog the header pins to the scroll container, not the page.
+			await page.evaluate(() => {
+				document.querySelector<HTMLElement>(".media-dialog-body")!.scrollTop = 400;
+			});
+			const pinned = await page.evaluate(() => {
+				const body = document.querySelector(".media-dialog-body")!;
+				const th = document.querySelector(".media-dialog-body thead th")!;
+				return {
+					bodyTop: Math.round(body.getBoundingClientRect().top),
+					thTop: Math.round(th.getBoundingClientRect().top),
+					scrolled: (body as HTMLElement).scrollTop,
+				};
+			});
+			expect(pinned.scrolled).toBeGreaterThan(0);
+			expect(pinned.thTop).toBe(pinned.bodyTop);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
 });

@@ -6,7 +6,7 @@ Local documentation renderer for a simple `docs/` folder.
 
 - Markdown and MDX support
 - Mermaid diagrams and images, with expand and fullscreen (pan and zoom)
-- Expandable tables for wide content
+- Tables with expand, a fullscreen view and a header that pins while you scroll
 - Syntax highlighting with a copy button per code block
 - Sidebar tree from directory structure, collapsible into a narrow rail
 - `.order` files for explicit ordering
