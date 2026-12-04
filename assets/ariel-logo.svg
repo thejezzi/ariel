@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" role="img" aria-labelledby="title desc">
+  <title id="title">Ariel, the cheerful moon of Uranus</title>
+  <desc id="desc">A smiling, cratered icy moon with bright fault valleys, orbiting Uranus beside the word ariel.</desc>
+  <defs>
+    <radialGradient id="ice" cx="30%" cy="25%" r="80%"><stop stop-color="#fff2d8"/><stop offset=".58" stop-color="#d7c8b7"/><stop offset="1" stop-color="#9296a8"/></radialGradient>
+    <linearGradient id="uranus" x2=".8" y2="1"><stop stop-color="#b3f1df"/><stop offset="1" stop-color="#48b8bb"/></linearGradient>
+    <linearGradient id="rift" x2="0" y2="1"><stop stop-color="#fff0d4"/><stop offset="1" stop-color="#8a8c9b"/></linearGradient>
+    <clipPath id="clip"><circle cx="188" cy="185" r="126"/></clipPath>
+  </defs>
+  <!-- The faint orbit and the unmistakable blue-green planet identify Ariel's home. -->
+  <ellipse cx="190" cy="184" rx="164" ry="75" transform="rotate(-36 190 184)" fill="none" stroke="#69c9c5" stroke-width="3" stroke-dasharray="7 10" opacity=".72"/>
+  <ellipse cx="335" cy="83" rx="37" ry="11" transform="rotate(-23 335 83)" fill="none" stroke="#26344b" stroke-width="5"/>
+  <ellipse cx="335" cy="83" rx="37" ry="11" transform="rotate(-23 335 83)" fill="none" stroke="#74d5cb" stroke-width="2.5"/>
+  <circle cx="335" cy="83" r="21" fill="url(#uranus)" stroke="#26344b" stroke-width="5"/>
+  <path d="M325 79q10-8 19-1M328 88q7 4 14 0" fill="none" stroke="#e1fff0" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Ariel: porous ice, crater rims, and fault-bounded valleys. -->
+  <circle cx="188" cy="185" r="130" fill="#26344b"/>
+  <circle cx="188" cy="185" r="126" fill="url(#ice)"/>
+  <g clip-path="url(#clip)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M55 249Q94 223 125 230T185 223Q218 218 247 231T321 205" fill="none" stroke="#777b8d" stroke-width="12" opacity=".62"/>
+    <path d="M55 243Q95 217 125 224T185 217Q218 212 248 225T321 199" fill="none" stroke="url(#rift)" stroke-width="6"/>
+    <path d="M259 126Q243 157 258 178T253 219Q249 239 270 265" fill="none" stroke="#777b8d" stroke-width="10" opacity=".5"/>
+    <path d="M253 126Q237 158 252 179T247 220Q243 240 264 265" fill="none" stroke="url(#rift)" stroke-width="5"/>
+    <!-- Small impact craters with bright, raised rims -->
+    <g fill="#b9b2ad" stroke="#fff0d7" stroke-width="4">
+      <circle cx="103" cy="130" r="18"/><circle cx="269" cy="143" r="11"/><circle cx="92" cy="191" r="8"/>
+      <circle cx="275" cy="260" r="14"/><circle cx="139" cy="276" r="10"/><circle cx="225" cy="92" r="7"/>
+    </g>
+    <g fill="none" stroke="#777888" stroke-width="3" opacity=".72">
+      <path d="M94 132q8-13 17-8"/><path d="M263 145q5-8 10-5"/><path d="M269 262q6-10 12-6"/><path d="M134 277q5-7 10-3"/>
+    </g>
+    <!-- A delightfully unscientific face on a scientifically cratered moon. -->
+    <ellipse cx="145" cy="203" rx="15" ry="9" fill="#f39a91" opacity=".56"/>
+    <ellipse cx="233" cy="203" rx="15" ry="9" fill="#f39a91" opacity=".56"/>
+    <ellipse cx="157" cy="181" rx="20" ry="24" fill="#fffaf0" stroke="#26344b" stroke-width="5"/>
+    <ellipse cx="215" cy="181" rx="20" ry="24" fill="#fffaf0" stroke="#26344b" stroke-width="5"/>
+    <ellipse cx="163" cy="183" rx="8" ry="12" fill="#26344b"/><ellipse cx="221" cy="183" rx="8" ry="12" fill="#26344b"/>
+    <circle cx="166" cy="178" r="3.5" fill="#fff"/><circle cx="224" cy="178" r="3.5" fill="#fff"/>
+    <path d="M171 215Q188 232 207 212Q204 239 186 239Q174 237 171 215Z" fill="#26344b" stroke="#26344b" stroke-width="3"/>
+    <path d="M179 222Q188 227 199 221L197 228Q188 232 181 228Z" fill="#fff5db"/>
+  </g>
+  <circle cx="188" cy="185" r="126" fill="none" stroke="#26344b" stroke-width="7"/>
+  <path d="M102 87Q132 65 164 64" fill="none" stroke="#fff8e9" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+
+  <text x="395" y="218" fill="#26344b" font-family="'Trebuchet MS', 'Avenir Next', Arial, sans-serif" font-size="108" font-weight="800" letter-spacing="-7">ariel</text>
+  <path d="M402 245h51" stroke="#58c6c1" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="467" cy="245" r="4" fill="#f39a91"/>
+</svg>
