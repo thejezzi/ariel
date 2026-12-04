@@ -34,6 +34,15 @@ beforeAll(async () => {
 			(_, index) => `| ${index} | value ${index} | more text ${index} |`,
 		).join("\n")}\n`,
 	);
+	// A page whose "On this page" list is taller than the viewport: the fixture
+	// for the toc that has to follow the reader.
+	await fs.writeFile(
+		path.join(root, "guides", "long.md"),
+		`# Long page\n\nIntro.\n\n${Array.from(
+			{ length: 30 },
+			(_, index) => `## Section ${index}\n\nText for section ${index}.\n`,
+		).join("\n")}`,
+	);
 	server = await startServer({ docsDir: root, port: 0, watcher: true });
 	browser = await chromium.launch();
 });
@@ -270,6 +279,44 @@ describe("expanding a wide artifact", () => {
 		// Back to compact, the control returns.
 		await page.selectOption("#width-select", "compact");
 		expect(await expand.isVisible()).toBe(true);
+	});
+});
+
+describe("on this page", () => {
+	// The list scrolls inside its own column once it is taller than the window.
+	// It has to follow, otherwise the highlighted entry runs off below the edge.
+	it("scrolls to keep the active entry visible on a long page", async () => {
+		// 700px tall: at 900 the list fits and the follow would never be needed.
+		const page = await openPage({ route: "guides/long", height: 700 });
+		const toc = page.locator(".app-toc");
+		const activeInView = () =>
+			page.evaluate(() => {
+				const column = document.querySelector(".app-toc")!;
+				const active = document.querySelector(".toc-link-active")!;
+				const columnRect = column.getBoundingClientRect();
+				const rect = active.getBoundingClientRect();
+				return rect.top >= columnRect.top - 1 && rect.bottom <= columnRect.bottom + 1;
+			});
+
+		// The fixture only makes sense if the list really overflows.
+		expect(
+			await toc.evaluate((element) => element.scrollHeight > element.clientHeight),
+		).toBe(true);
+		await expect(page.locator(".toc-link-active").count()).resolves.toBe(1);
+
+		await page.evaluate(() => document.getElementById("section-25")!.scrollIntoView());
+		await page.waitForTimeout(600);
+		expect(await page.locator(".toc-link-active").getAttribute("data-id")).toBe(
+			"section-25",
+		);
+		expect(await activeInView()).toBe(true);
+
+		// Scrolling back up must bring an early entry back into view, not leave the
+		// column parked at the bottom.
+		await page.evaluate(() => document.getElementById("section-2")!.scrollIntoView());
+		await page.waitForTimeout(600);
+		expect(await page.locator(".toc-link-active").getAttribute("data-id")).toBe("section-2");
+		expect(await activeInView()).toBe(true);
 	});
 });
 

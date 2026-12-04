@@ -1069,6 +1069,16 @@ function setActiveTocLink(id) {
 	links.forEach((link) =>
 		link.classList.toggle("toc-link-active", link.dataset.id === id),
 	);
+	// A long "On this page" list scrolls inside its own column. Keep the entry
+	// that the reader is looking at (the active one, else the first entry of the
+	// current page) inside that column, or the list silently runs off.
+	const current = links.find((link) => link.dataset.id === id) || links[0];
+	const toc = document.querySelector(".app-toc");
+	if (!current || !toc || toc.scrollHeight <= toc.clientHeight) return;
+	const linkRect = current.getBoundingClientRect();
+	const tocRect = toc.getBoundingClientRect();
+	if (linkRect.top >= tocRect.top && linkRect.bottom <= tocRect.bottom) return;
+	toc.scrollTop += linkRect.top - tocRect.top - 24;
 }
 
 function scrollToHash(hash) {

@@ -24,6 +24,7 @@ below `xl` the right column is dropped.
 | search trigger | below the logo |
 | page tree | middle, scrolls on its own |
 | collapse and settings | bottom of the nav |
+| "On this page" entries | right rail, scrolls on its own and follows the active heading |
 
 ## Trade-offs
 
@@ -37,3 +38,11 @@ The collapse button folds the nav into a narrow rail and the content takes the
 freed column. The rail keeps the collapse and settings buttons, so nothing
 becomes unreachable; the settings menu opens to the right instead of the left.
 The state persists under `docs-renderer-nav`.
+
+## On this page
+
+The right rail is its own scroll container with a fixed viewport height. When a
+page has more headings than fit, the rail scrolls independently of the article
+and keeps the active entry in view: scrolling down brings later entries into
+the rail, scrolling back up brings earlier ones back. The article itself is
+never scrolled by this — only the rail moves.
