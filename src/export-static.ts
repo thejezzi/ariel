@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { getClientDir } from "./client-assets.js";
+import { DEFAULT_LOGO_PATH, resolveCustomLogo } from "./config.js";
 import { annotateBrokenLinks } from "./links.js";
 import { renderDocument } from "./render.js";
 import { buildSearchDocuments } from "./search.js";
@@ -37,6 +38,23 @@ function flattenFiles(nodes: DocNode[]): DocNode[] {
 	);
 }
 
+const ASSET_MIME: Record<string, string> = {
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif": "image/gif",
+	".svg": "image/svg+xml",
+	".webp": "image/webp",
+	".avif": "image/avif",
+	".ico": "image/x-icon",
+};
+
+async function fileToDataUrl(filePath: string): Promise<string> {
+	const data = await fs.readFile(filePath);
+	const mime = ASSET_MIME[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
+	return `data:${mime};base64,${data.toString("base64")}`;
+}
+
 // Images and other local assets become data URLs so the export stays a single
 // file. Remote, absolute and already-inline sources are left alone.
 async function inlineAssets(html: string, docsDir: string): Promise<{ html: string; count: number }> {
@@ -51,19 +69,7 @@ async function inlineAssets(html: string, docsDir: string): Promise<{ html: stri
 		// Never read outside the docs folder.
 		if (!absolute.startsWith(path.resolve(docsDir) + path.sep)) continue;
 		try {
-			const data = await fs.readFile(absolute);
-			const mime =
-				{
-					".png": "image/png",
-					".jpg": "image/jpeg",
-					".jpeg": "image/jpeg",
-					".gif": "image/gif",
-					".svg": "image/svg+xml",
-					".webp": "image/webp",
-					".avif": "image/avif",
-					".ico": "image/x-icon",
-				}[path.extname(absolute).toLowerCase()] ?? "application/octet-stream";
-			replacements.set(rawPath, `data:${mime};base64,${data.toString("base64")}`);
+			replacements.set(rawPath, await fileToDataUrl(absolute));
 			count += 1;
 		} catch {
 			// A missing asset should not fail the export; keep the path.
@@ -120,11 +126,15 @@ export async function exportStatic(
 	};
 
 	const clientPath = getClientDir();
-	const [indexHtml, css, appJs] = await Promise.all([
+	const [indexHtml, css, appJs, customLogo] = await Promise.all([
 		fs.readFile(path.join(clientPath, "index.html"), "utf8"),
 		fs.readFile(path.join(clientPath, "styles.css"), "utf8"),
 		fs.readFile(path.join(clientPath, "app.js"), "utf8"),
+		resolveCustomLogo(options.docsDir),
 	]);
+	const logoDataUrl = await fileToDataUrl(
+		customLogo?.filePath ?? path.join(clientPath, "ariel-logo.svg"),
+	);
 
 	const mermaid = options.mermaid ?? (await loadMermaid());
 
@@ -132,6 +142,7 @@ export async function exportStatic(
 		css,
 		appJs,
 		mermaid,
+		logoDataUrl,
 		data: toInlineJson({
 			site: exportSite,
 			startPage: site.startPage,
@@ -183,7 +194,7 @@ async function loadMermaid(): Promise<string> {
 
 function injectExport(
 	indexHtml: string,
-	parts: { css: string; appJs: string; mermaid: string; data: string },
+	parts: { css: string; appJs: string; mermaid: string; logoDataUrl: string; data: string },
 ): string {
 	// Replacement functions, not strings: CSS and JS contain "$" patterns that
 	// String.replace would otherwise expand.
@@ -191,6 +202,10 @@ function injectExport(
 		.replace(
 			'<link rel="stylesheet" href="/assets/styles.css" />',
 			() => `<style>\n${parts.css}\n</style>`,
+		)
+		.replace(
+			`src="${DEFAULT_LOGO_PATH}"`,
+			() => `src="${parts.logoDataUrl}"`,
 		)
 		.replace(
 			'<script type="module" src="/assets/app.js"></script>',

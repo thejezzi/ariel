@@ -115,6 +115,35 @@
     @apply flex items-center justify-between gap-3 rounded-md px-3 py-0.5 text-sm text-slate-500 dark:text-slate-400;
   }
 
+  .app-brand {
+    @apply mb-4 flex w-full items-center rounded-lg px-1 py-1 text-left transition;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .app-brand {
+    gap: 0.25rem;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  /* Pixel lettering sits on the moon's lower edge; the SVG has ~1px of padding below it. */
+  .app-brand-name {
+    @apply h-7 w-auto shrink-0;
+    margin-bottom: 0.1rem;
+    margin-left: -0.2rem;
+    color: var(--app-strong);
+  }
+
+  .app-brand:hover {
+    opacity: 0.88;
+  }
+
+  .app-logo {
+    @apply block h-11 w-auto shrink-0 object-contain;
+  }
+
   .search-trigger {
     @apply mb-4 block w-full rounded-lg border px-3 py-2 text-left text-sm transition;
     border-color: var(--app-border);
@@ -700,13 +729,13 @@
     @apply rounded-lg;
   }
 
-  /* Underline body links: colour alone is a weak cue next to dark body text. */
+  /* Body links stay quiet at rest and only underline on hover. */
   .doc-prose :where(p, li, td, blockquote) a {
-    @apply font-medium underline underline-offset-[3px];
-    text-decoration-color: color-mix(in srgb, var(--app-link) 40%, transparent);
+    @apply font-medium no-underline;
   }
 
   .doc-prose :where(p, li, td, blockquote) a:hover {
+    @apply underline underline-offset-[3px];
     text-decoration-color: currentColor;
   }
 

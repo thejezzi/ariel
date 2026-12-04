@@ -53,6 +53,22 @@ describe("static export", () => {
 		expect(assets).toBe(1);
 		expect(html).toContain("data:image/svg+xml;base64,");
 		expect(html).not.toContain("/docs-assets/media/logo.svg");
+		expect(html).not.toContain('src="/assets/ariel-logo.svg"');
+	});
+
+	it("inlines a custom logo configured in ariel.config.json", async () => {
+		const customSvg = "<svg xmlns='http://www.w3.org/2000/svg'><title>Custom</title></svg>";
+		await writeDocs({
+			"README.md": "# Home\n",
+			"brand/logo.svg": customSvg,
+			"ariel.config.json": JSON.stringify({ logo: "brand/logo.svg" }),
+		});
+
+		const { html } = await exportDocs();
+		const expected = `data:image/svg+xml;base64,${Buffer.from(customSvg).toString("base64")}`;
+
+		expect(html).toContain(`src="${expected}"`);
+		expect(html).not.toContain('src="/assets/ariel-logo.svg"');
 	});
 
 	it("renders and navigates offline in a browser", async () => {

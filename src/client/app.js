@@ -2490,6 +2490,11 @@ function initReload() {
 	}
 }
 
+document.getElementById("brand-home")?.addEventListener("click", () => {
+	const target = state.site?.startPage || staticData?.startPage || "README";
+	navigate(target).catch(console.error);
+});
+
 (() => {
 	const route = staticData
 		? staticRouteFromLocation() || staticData.startPage

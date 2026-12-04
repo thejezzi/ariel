@@ -1,49 +1,114 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" role="img" aria-labelledby="title desc">
-  <title id="title">Ariel, the cheerful moon of Uranus</title>
-  <desc id="desc">A smiling, cratered icy moon with bright fault valleys, orbiting Uranus beside the word ariel.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 0 390 275" role="img" aria-labelledby="title desc">
+  <title id="title">Ariel — Uranian moon with Voyager 2</title>
+  <desc id="desc">Comic-style logo of the icy Uranian moon Ariel with craters and bright fault valleys, with the Voyager 2 spacecraft pointed at the moon.</desc>
   <defs>
-    <radialGradient id="ice" cx="30%" cy="25%" r="80%"><stop stop-color="#fff2d8"/><stop offset=".58" stop-color="#d7c8b7"/><stop offset="1" stop-color="#9296a8"/></radialGradient>
-    <linearGradient id="uranus" x2=".8" y2="1"><stop stop-color="#b3f1df"/><stop offset="1" stop-color="#48b8bb"/></linearGradient>
-    <linearGradient id="rift" x2="0" y2="1"><stop stop-color="#fff0d4"/><stop offset="1" stop-color="#8a8c9b"/></linearGradient>
-    <clipPath id="clip"><circle cx="188" cy="185" r="126"/></clipPath>
+    <radialGradient id="ice" cx="30%" cy="26%" r="76%">
+      <stop offset="0%" stop-color="#fff4de"/>
+      <stop offset="56%" stop-color="#d8c9b8"/>
+      <stop offset="100%" stop-color="#8b90a6"/>
+    </radialGradient>
+    <linearGradient id="rift" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff2d8"/>
+      <stop offset="100%" stop-color="#a7aab8"/>
+    </linearGradient>
+    <linearGradient id="dish" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d7e1ee"/>
+    </linearGradient>
+    <clipPath id="moonClip">
+      <circle cx="144" cy="154" r="106"/>
+    </clipPath>
+    <filter id="sticker" x="-10%" y="-10%" width="120%" height="120%">
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6" result="grow"/>
+      <feFlood flood-color="#fffaf0"/>
+      <feComposite in2="grow" operator="in" result="halo"/>
+      <feMerge><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <!-- The faint orbit and the unmistakable blue-green planet identify Ariel's home. -->
-  <ellipse cx="190" cy="184" rx="164" ry="75" transform="rotate(-36 190 184)" fill="none" stroke="#69c9c5" stroke-width="3" stroke-dasharray="7 10" opacity=".72"/>
-  <ellipse cx="335" cy="83" rx="37" ry="11" transform="rotate(-23 335 83)" fill="none" stroke="#26344b" stroke-width="5"/>
-  <ellipse cx="335" cy="83" rx="37" ry="11" transform="rotate(-23 335 83)" fill="none" stroke="#74d5cb" stroke-width="2.5"/>
-  <circle cx="335" cy="83" r="21" fill="url(#uranus)" stroke="#26344b" stroke-width="5"/>
-  <path d="M325 79q10-8 19-1M328 88q7 4 14 0" fill="none" stroke="#e1fff0" stroke-width="3" stroke-linecap="round"/>
+  <g filter="url(#sticker)">
 
-  <!-- Ariel: porous ice, crater rims, and fault-bounded valleys. -->
-  <circle cx="188" cy="185" r="130" fill="#26344b"/>
-  <circle cx="188" cy="185" r="126" fill="url(#ice)"/>
-  <g clip-path="url(#clip)" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M55 249Q94 223 125 230T185 223Q218 218 247 231T321 205" fill="none" stroke="#777b8d" stroke-width="12" opacity=".62"/>
-    <path d="M55 243Q95 217 125 224T185 217Q218 212 248 225T321 199" fill="none" stroke="url(#rift)" stroke-width="6"/>
-    <path d="M259 126Q243 157 258 178T253 219Q249 239 270 265" fill="none" stroke="#777b8d" stroke-width="10" opacity=".5"/>
-    <path d="M253 126Q237 158 252 179T247 220Q243 240 264 265" fill="none" stroke="url(#rift)" stroke-width="5"/>
-    <!-- Small impact craters with bright, raised rims -->
-    <g fill="#b9b2ad" stroke="#fff0d7" stroke-width="4">
-      <circle cx="103" cy="130" r="18"/><circle cx="269" cy="143" r="11"/><circle cx="92" cy="191" r="8"/>
-      <circle cx="275" cy="260" r="14"/><circle cx="139" cy="276" r="10"/><circle cx="225" cy="92" r="7"/>
+  <!-- Ariel: icy cratered moon with prominent graben valleys -->
+  <circle cx="144" cy="154" r="106" fill="url(#ice)"/>
+  <g clip-path="url(#moonClip)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Comic terminator shading on bottom-right -->
+    <path d="M206 54 A110 110 0 0 1 54 232 A112 112 0 0 0 250 154 A106 106 0 0 0 206 54Z" fill="#464d66" opacity="0.32"/>
+
+    <!-- Crisscrossing fault-bounded valleys (grabens) -->
+    <path d="M32 198 Q88 172 130 184 T210 176 Q236 172 260 156" fill="none" stroke="#595f75" stroke-width="14" opacity="0.72"/>
+    <path d="M32 192 Q88 166 130 178 T210 170 Q236 166 260 150" fill="none" stroke="url(#rift)" stroke-width="6"/>
+
+    <path d="M188 58 Q178 112 196 148 T186 218 Q182 242 200 264" fill="none" stroke="#595f75" stroke-width="12" opacity="0.65"/>
+    <path d="M183 58 Q173 112 191 148 T181 218 Q177 242 195 264" fill="none" stroke="url(#rift)" stroke-width="5"/>
+
+    <path d="M108 184 Q128 206 154 222 T210 242" fill="none" stroke="#595f75" stroke-width="9" opacity="0.58"/>
+    <path d="M110 180 Q130 202 156 218 T212 238" fill="none" stroke="url(#rift)" stroke-width="4"/>
+
+    <!-- Bright-rimmed impact craters -->
+    <g fill="#b5aea9" stroke="#fff3db" stroke-width="4">
+      <circle cx="90" cy="112" r="20"/>
+      <circle cx="144" cy="138" r="13"/>
+      <circle cx="214" cy="122" r="11"/>
+      <circle cx="80" cy="170" r="8"/>
+      <circle cx="114" cy="222" r="12"/>
+      <circle cx="212" cy="210" r="14"/>
+      <circle cx="150" cy="84" r="7"/>
     </g>
-    <g fill="none" stroke="#777888" stroke-width="3" opacity=".72">
-      <path d="M94 132q8-13 17-8"/><path d="M263 145q5-8 10-5"/><path d="M269 262q6-10 12-6"/><path d="M134 277q5-7 10-3"/>
+    <!-- Inner crater shadows -->
+    <g fill="none" stroke="#666a7e" stroke-width="3.2" opacity="0.75">
+      <path d="M79 115 Q88 98 101 104"/>
+      <path d="M137 140 Q143 129 152 133"/>
+      <path d="M208 124 Q213 115 220 119"/>
+      <path d="M107 224 Q113 214 121 218"/>
+      <path d="M205 212 Q211 201 220 206"/>
     </g>
-    <!-- A delightfully unscientific face on a scientifically cratered moon. -->
-    <ellipse cx="145" cy="203" rx="15" ry="9" fill="#f39a91" opacity=".56"/>
-    <ellipse cx="233" cy="203" rx="15" ry="9" fill="#f39a91" opacity=".56"/>
-    <ellipse cx="157" cy="181" rx="20" ry="24" fill="#fffaf0" stroke="#26344b" stroke-width="5"/>
-    <ellipse cx="215" cy="181" rx="20" ry="24" fill="#fffaf0" stroke="#26344b" stroke-width="5"/>
-    <ellipse cx="163" cy="183" rx="8" ry="12" fill="#26344b"/><ellipse cx="221" cy="183" rx="8" ry="12" fill="#26344b"/>
-    <circle cx="166" cy="178" r="3.5" fill="#fff"/><circle cx="224" cy="178" r="3.5" fill="#fff"/>
-    <path d="M171 215Q188 232 207 212Q204 239 186 239Q174 237 171 215Z" fill="#26344b" stroke="#26344b" stroke-width="3"/>
-    <path d="M179 222Q188 227 199 221L197 228Q188 232 181 228Z" fill="#fff5db"/>
+    <!-- Tiny bright young craters -->
+    <g fill="#fff6e3">
+      <circle cx="68" cy="142" r="3.2"/>
+      <circle cx="124" cy="106" r="2.8"/>
+      <circle cx="166" cy="166" r="2.6"/>
+      <circle cx="168" cy="236" r="3"/>
+    </g>
   </g>
-  <circle cx="188" cy="185" r="126" fill="none" stroke="#26344b" stroke-width="7"/>
-  <path d="M102 87Q132 65 164 64" fill="none" stroke="#fff8e9" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  <!-- Moon outline and limb highlight -->
+  <circle cx="144" cy="154" r="106" fill="none" stroke="#1f2d42" stroke-width="6.5"/>
+  <path d="M72 80 Q98 59 130 56" fill="none" stroke="#fff9eb" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
 
-  <text x="395" y="218" fill="#26344b" font-family="'Trebuchet MS', 'Avenir Next', Arial, sans-serif" font-size="108" font-weight="800" letter-spacing="-7">ariel</text>
-  <path d="M402 245h51" stroke="#58c6c1" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="467" cy="245" r="4" fill="#f39a91"/>
+  <!-- Voyager 2 pointed directly at Ariel -->
+  <g transform="translate(292 78) rotate(-122)" stroke="#1f2d42" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Magnetometer / plasma wave antennae -->
+    <line x1="-16" y1="22" x2="-38" y2="54" stroke-width="3"/>
+    <line x1="12" y1="24" x2="26" y2="58" stroke-width="3"/>
+
+    <!-- RTG power boom -->
+    <line x1="-16" y1="12" x2="-56" y2="20" stroke-width="4.5"/>
+    <rect x="-64" y="14" width="24" height="11" rx="3" fill="#465269" stroke-width="3.5" transform="rotate(-10 -52 20)"/>
+    <line x1="-56" y1="15" x2="-54" y2="25" stroke-width="2.5"/>
+    <line x1="-48" y1="14" x2="-46" y2="24" stroke-width="2.5"/>
+
+    <!-- Science / camera scan platform boom -->
+    <line x1="18" y1="10" x2="58" y2="14" stroke-width="4.5"/>
+    <rect x="48" y="6" width="16" height="16" rx="3" fill="#5e6b85" stroke-width="3.5"/>
+    <circle cx="60" cy="14" r="5" fill="#f4b942" stroke-width="3"/>
+
+    <!-- Octagonal spacecraft bus + Golden Record -->
+    <polygon points="-16,2 16,2 21,16 14,27 -14,27 -21,16" fill="#3a475e" stroke-width="4"/>
+    <circle cx="0" cy="15" r="7" fill="#f4b942" stroke-width="2.5"/>
+    <circle cx="0" cy="15" r="1.8" fill="#1f2d42" stroke="none"/>
+
+    <!-- High-gain parabolic dish -->
+    <path d="M-40 -4 Q0 18 40 -4 Q0 -16 -40 -4Z" fill="url(#dish)" stroke-width="4.5"/>
+    <ellipse cx="0" cy="-4" rx="38" ry="8" fill="#ffffff" stroke-width="4"/>
+
+    <!-- Feed horn tripod -->
+    <line x1="-13" y1="-4" x2="0" y2="-28" stroke-width="3.5"/>
+    <line x1="13" y1="-4" x2="0" y2="-28" stroke-width="3.5"/>
+    <line x1="0" y1="-2" x2="0" y2="-28" stroke-width="3"/>
+    <circle cx="0" cy="-29" r="5.5" fill="#f4b942" stroke-width="3.5"/>
+
+    <!-- Radio/scan waves directed at Ariel -->
+    <path d="M-12 -40 Q0 -48 12 -40" fill="none" stroke="#58c6c1" stroke-width="3.5"/>
+    <path d="M-20 -49 Q0 -60 20 -49" fill="none" stroke="#58c6c1" stroke-width="3.5" opacity="0.7"/>
+  </g>
+
+  </g>
 </svg>

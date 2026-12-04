@@ -18,6 +18,7 @@ import {
 	toPosixRelative,
 } from "./review.js";
 import { annotateBrokenLinks } from "./links.js";
+import { DEFAULT_LOGO_PATH, resolveCustomLogo } from "./config.js";
 import { QueryError, loginService, runQuery } from "./queries.js";
 
 export interface StartServerOptions {
@@ -515,17 +516,26 @@ export async function startServer(options: StartServerOptions) {
 	app.use("/docs-assets", express.static(options.docsDir));
 	app.use("/review-assets", express.static(reviewDir));
 	app.get(["/", "/{*splat}"], (_req, res) => {
-		const hasElements = fs
-			.access(path.join(options.docsDir, "elements.js"))
-			.then(() => true, () => false);
-		hasElements.then((elements) => {
+		Promise.all([
+			fs
+				.access(path.join(options.docsDir, "elements.js"))
+				.then(() => true, () => false),
+			resolveCustomLogo(options.docsDir),
+		]).then(([elements, customLogo]) => {
 			// data-elements: the client loads the optional elements.js only when it exists.
 			const attributes = [
 				options.watcher ? 'data-watcher="on"' : "",
 				elements ? 'data-elements="on"' : "",
 			].filter(Boolean);
 			const openTag = attributes.length ? `<body ${attributes.join(" ")}>` : "<body>";
-			res.type("html").send(clientIndexHtml.replace("<body>", openTag));
+			let html = clientIndexHtml.replace("<body>", openTag);
+			if (customLogo) {
+				html = html.replace(
+					`src="${DEFAULT_LOGO_PATH}"`,
+					() => `src="${customLogo.url}"`,
+				);
+			}
+			res.type("html").send(html);
 		});
 	});
 

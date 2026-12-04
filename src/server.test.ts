@@ -347,3 +347,48 @@ describe("startServer elements marker", () => {
 		}
 	});
 });
+
+describe("startServer logo config", () => {
+	it("uses the default Ariel logo and lets ariel.config.json override it", async () => {
+		await fs.mkdir(path.join(root, "brand"), { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+		await fs.writeFile(
+			path.join(root, "brand", "custom.svg"),
+			"<svg xmlns='http://www.w3.org/2000/svg'/>",
+		);
+
+		const server = await startServer({ docsDir: root, port: 0 });
+		try {
+			const defaultHtml = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(defaultHtml).toContain('src="/assets/ariel-logo.svg"');
+
+			const logoAsset = await fetch(
+				`http://127.0.0.1:${server.port}/assets/ariel-logo.svg`,
+			);
+			expect(logoAsset.status).toBe(200);
+
+			await fs.writeFile(
+				path.join(root, "ariel.config.json"),
+				JSON.stringify({ logo: "brand/custom.svg" }),
+			);
+			const customHtml = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(customHtml).toContain('src="/docs-assets/brand/custom.svg"');
+
+			// Path traversal outside docsDir falls back to the default logo.
+			await fs.writeFile(
+				path.join(root, "ariel.config.json"),
+				JSON.stringify({ logo: "../package.json" }),
+			);
+			const fallbackHtml = await (
+				await fetch(`http://127.0.0.1:${server.port}/README`)
+			).text();
+			expect(fallbackHtml).toContain('src="/assets/ariel-logo.svg"');
+		} finally {
+			await server.close();
+		}
+	});
+});
