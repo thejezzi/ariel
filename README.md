@@ -11,7 +11,7 @@ Local documentation renderer for a simple `docs/` folder.
 - Sidebar tree from directory structure, collapsible into a narrow rail
 - `.order` files for explicit ordering
 - Start page resolved from the highest-level `README.md`
-- Local full-text search with keyboard shortcuts and in-page match navigation
+- Local full-text search with keyboard shortcuts, `n`/`N` match stepping and a `?` shortcut list
 - Hover previews for internal links (target page, heading, excerpt)
 - Static HTML export for offline reading (`docs-renderer render`)
 - Settings menu for review mode, live reload, page width and theme

@@ -213,6 +213,41 @@
       </div>
     </div>
 
+    <dialog id="keymap-dialog" class="keymap-dialog" aria-label="Keyboard shortcuts">
+      <div class="keymap-header">
+        <h2 class="keymap-title">Keyboard shortcuts</h2>
+        <button type="button" id="keymap-close" class="keymap-close" aria-label="Close shortcuts">
+          Close
+        </button>
+      </div>
+      <dl class="keymap-list">
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">/</kbd><kbd class="keymap-key">Cmd/Ctrl K</kbd></dt>
+          <dd class="keymap-action">Search the docs</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">n</kbd><kbd class="keymap-key">F3</kbd><kbd class="keymap-key">Cmd/Ctrl G</kbd></dt>
+          <dd class="keymap-action">Next highlighted match</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">N</kbd><kbd class="keymap-key">Shift F3</kbd></dt>
+          <dd class="keymap-action">Previous highlighted match</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">Esc</kbd></dt>
+          <dd class="keymap-action">Close search or menu, clear highlights</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">Cmd/Ctrl ,</kbd></dt>
+          <dd class="keymap-action">Settings</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">?</kbd></dt>
+          <dd class="keymap-action">This list</dd>
+        </div>
+      </dl>
+    </dialog>
+
     <script type="module" src="/assets/app.js"></script>
   </body>
 </html>

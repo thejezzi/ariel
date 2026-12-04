@@ -561,6 +561,9 @@ function closeSearch() {
 	if (root) root.innerHTML = "";
 	if (input) input.value = "";
 	state.searchOpen = false;
+	// The input is hidden but would keep focus, swallowing the global keys
+	// (n/N, ?, Escape) until something else is clicked.
+	if (input) input.blur();
 }
 
 function getSearchResultButtons() {
@@ -639,6 +642,15 @@ function runSearch(query) {
 	setActiveSearchResult(0);
 }
 
+function isEditableTarget(target) {
+	return (
+		target instanceof HTMLInputElement ||
+		target instanceof HTMLTextAreaElement ||
+		target instanceof HTMLSelectElement ||
+		target?.isContentEditable === true
+	);
+}
+
 function positionSearchHighlightButton() {
 	const controls = document.getElementById("search-highlight-controls");
 	if (!controls) return;
@@ -677,6 +689,8 @@ function clearSearchHighlights() {
 	state.activeSearchQuery = "";
 	state.searchMatchIndex = 0;
 	setSearchHighlightButtonVisible(false);
+	const label = document.getElementById("search-highlight-count");
+	if (label) label.textContent = "";
 }
 
 // focusInitial jumps to the first match. Callers decide: a static export always
@@ -790,17 +804,20 @@ function initSearch() {
 	});
 
 	document.addEventListener("keydown", (event) => {
+		// Escape first: inside the search box it is the way out, so the editable
+		// guard below must not swallow it.
+		if (event.key === "Escape" && state.searchOpen) {
+			event.preventDefault();
+			closeSearch();
+			return;
+		}
+
+		if (isEditableTarget(event.target)) return;
+
 		const isShortcut =
 			event.key === "/" ||
 			((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k");
 		if (isShortcut) {
-			const target = event.target;
-			if (
-				target instanceof HTMLInputElement ||
-				target instanceof HTMLTextAreaElement ||
-				target?.isContentEditable
-			)
-				return;
 			event.preventDefault();
 			openSearch();
 			input.select();
@@ -808,26 +825,16 @@ function initSearch() {
 		}
 
 		if (state.activeSearchQuery) {
-			const target = event.target;
-			const inEditable =
-				target instanceof HTMLInputElement ||
-				target instanceof HTMLTextAreaElement ||
-				target?.isContentEditable;
-			if (
-				!inEditable &&
-				(event.key === "F3" ||
-					((event.ctrlKey || event.metaKey) &&
-						event.key.toLowerCase() === "g"))
-			) {
+			const backward = event.key === "N" || (event.key === "F3" && event.shiftKey);
+			const forward = event.key === "n" || event.key === "F3";
+			const next = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g";
+			// n / N mirror Neovim; F3 and Cmd/Ctrl+G stay as the usual browser pair.
+			if (forward || backward || next) {
 				event.preventDefault();
-				focusSearchMatch(state.searchMatchIndex + (event.shiftKey ? -1 : 1));
+				const step = backward || (next && event.shiftKey) ? -1 : 1;
+				focusSearchMatch(state.searchMatchIndex + step);
 				return;
 			}
-		}
-
-		if (event.key === "Escape" && state.searchOpen) {
-			event.preventDefault();
-			closeSearch();
 		}
 	});
 
@@ -2546,6 +2553,9 @@ function initSettings() {
 	});
 	window.addEventListener("keydown", (event) => {
 		if (event.key === "Escape" && !menu.hidden) {
+			// preventDefault marks the key as handled, so the global Escape does
+			// not also drop the page highlights in the same press.
+			event.preventDefault();
 			setOpen(false);
 			return;
 		}
@@ -2556,11 +2566,48 @@ function initSettings() {
 	});
 }
 
+// The shortcut list is one more dialog: `?` opens it, Escape closes it, and a
+// click on the backdrop does the same.
+function initKeymap() {
+	const dialog = document.getElementById("keymap-dialog");
+	if (!dialog) return;
+
+	document
+		.getElementById("keymap-close")
+		?.addEventListener("click", () => dialog.close());
+	dialog.addEventListener("click", (event) => {
+		if (event.target === dialog) dialog.close();
+	});
+
+	window.addEventListener("keydown", (event) => {
+		if (isEditableTarget(event.target)) return;
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+		// Any open overlay owns the keyboard first: the search overlay and the
+		// settings menu handle Escape and mark it handled, a native <dialog>
+		// closes itself.
+		if (state.searchOpen || document.querySelector("dialog[open]")) return;
+
+		if (event.key === "?") {
+			event.preventDefault();
+			dialog.showModal();
+			return;
+		}
+
+		if (event.key === "Escape") {
+			// Keep the matches while there are none to drop.
+			if (!state.activeSearchQuery) return;
+			event.preventDefault();
+			clearSearchHighlights();
+		}
+	});
+}
+
 initTheme();
 initWidth();
 initNavigation();
 initSettings();
 initSearch();
+initKeymap();
 initReview();
 initReload();
 initLinkPreview();

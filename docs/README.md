@@ -56,6 +56,8 @@ flowchart LR
 | action | keys |
 |---|---|
 | open search | `/` or `Cmd/Ctrl+K` |
-| next / previous match | `F3` or `Cmd/Ctrl+G` |
+| next / previous match | `n` / `N`, `F3` / `Shift+F3`, `Cmd/Ctrl+G` |
+| clear highlights | `Esc` |
 | open settings | `Cmd/Ctrl+,` |
+| shortcut list | `?` |
 | close menu, search or dialog | `Esc` |

@@ -114,5 +114,6 @@ docs-renderer render docs.html my-project
 
 - Directory routes fall back to the first page in that directory.
 - Internal broken links are marked inline in rendered docs.
-- Search opens with `/` or `Cmd/Ctrl+K`; matches can be stepped through with
-  `F3` or `Cmd/Ctrl+G`.
+- Search opens with `/` or `Cmd/Ctrl+K`. Matches step with `n` / `N` (as in
+  Neovim), `F3` / `Shift+F3` or `Cmd/Ctrl+G`, and `Esc` clears them.
+- `?` shows every shortcut in a dialog; `Esc` closes it.

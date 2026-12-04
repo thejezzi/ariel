@@ -1,8 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium, type Browser, type BrowserContext } from "playwright";
 import { exportStatic } from "./export-static.js";
+
+vi.setConfig({ testTimeout: 30_000 });
 
 const root = path.resolve(".tmp-test-highlight-themes");
 const THEMES = ["system", "light", "dark", "dracula", "tokyo-night", "catppuccin", "sublime"];
@@ -111,4 +113,71 @@ describe("search and anchor highlighting", () => {
 			}
 		});
 	}
+});
+
+describe("keyboard", () => {
+	// The in-page match navigation mirrors Neovim: n forward, N backward. F3 and
+	// Cmd/Ctrl+G keep working for people used to the browser pair.
+	it("steps through the highlights with n and N, clears them with Escape", async () => {
+		const page = await openSearchResult("light");
+		try {
+			// Open a result so the page actually carries in-page highlights.
+			await page.locator(".search-result").first().click();
+			await page.waitForSelector("mark.search-highlight-body");
+			const total = await page.locator("mark.search-highlight-body").count();
+			expect(total).toBeGreaterThan(1);
+			const currentIndex = () =>
+				page.evaluate(() =>
+					[...document.querySelectorAll("mark.search-highlight-body")].findIndex((mark) =>
+						mark.classList.contains("search-highlight-current"),
+					),
+				);
+
+			const wrap = (index: number) => ((index % total) + total) % total;
+
+			const start = await currentIndex();
+			await page.keyboard.press("n");
+			const forward = await currentIndex();
+			expect(forward).not.toBe(start);
+			await page.keyboard.press("n");
+			expect(await currentIndex()).toBe(wrap(forward + 1));
+			await page.keyboard.press("N");
+			expect(await currentIndex()).toBe(forward);
+
+			// Matches form a ring: walking forward past the last one lands on the head.
+			for (let step = 0; step < total; step++) await page.keyboard.press("n");
+			expect(await currentIndex()).toBe(forward);
+
+			await page.keyboard.press("Escape");
+			expect(await page.locator("mark.search-highlight-body").count()).toBe(0);
+			expect(await page.locator("#search-highlight-controls").isHidden()).toBe(true);
+		} finally {
+			await page.close();
+		}
+	});
+
+	it("opens the shortcut list with ? and closes it with Escape", async () => {
+		const page = await openSearchResult("light");
+		try {
+			await page.keyboard.press("Escape");
+			const dialog = page.locator("#keymap-dialog");
+			await expect(dialog.isVisible()).resolves.toBe(false);
+
+			await page.keyboard.press("?");
+			await expect(dialog.isVisible()).resolves.toBe(true);
+			expect(await dialog.getByText("Next highlighted match").isVisible()).toBe(true);
+
+			await page.keyboard.press("Escape");
+			await expect(dialog.isVisible()).resolves.toBe(false);
+
+			// Typing a literal question mark into the search box must not open it.
+			await page.keyboard.press("/");
+			await page.waitForSelector("#search-overlay:not([hidden])");
+			await page.keyboard.type("?");
+			expect(await page.inputValue("#search-input")).toBe("?");
+			await expect(dialog.isVisible()).resolves.toBe(false);
+		} finally {
+			await page.close();
+		}
+	});
 });

@@ -180,6 +180,64 @@
     @apply text-base;
   }
 
+  .keymap-dialog {
+    @apply m-auto w-[min(34rem,92vw)] rounded-xl border p-0 shadow-2xl;
+    border-color: var(--app-border);
+    background-color: var(--app-bg);
+    color: var(--app-fg);
+  }
+
+  /* Tailwind preflight resets the native ::backdrop, so it is set here. */
+  .keymap-dialog::backdrop {
+    background-color: rgb(2 6 23 / 0.6);
+  }
+
+  .keymap-header {
+    @apply flex items-center justify-between gap-3 border-b px-4 py-3;
+    border-color: var(--app-border);
+  }
+
+  .keymap-title {
+    @apply m-0 text-sm font-semibold;
+    color: var(--app-strong);
+  }
+
+  .keymap-close {
+    @apply rounded-md px-2.5 py-1 text-sm transition;
+    color: var(--app-muted);
+  }
+
+  .keymap-close:hover {
+    background-color: var(--app-surface-hover);
+    color: var(--app-fg);
+  }
+
+  .keymap-list {
+    @apply m-0 flex flex-col divide-y px-4 py-2;
+    border-color: var(--app-border);
+  }
+
+  .keymap-row {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2;
+  }
+
+  .keymap-keys {
+    @apply flex flex-wrap items-center gap-1.5;
+  }
+
+  .keymap-key {
+    @apply rounded-md border px-1.5 py-0.5 font-mono text-[11px] leading-5;
+    border-color: var(--app-border);
+    background-color: var(--app-code-bg);
+    color: var(--app-fg);
+    box-shadow: inset 0 -1px 0 var(--app-border);
+  }
+
+  .keymap-action {
+    @apply m-0 text-sm;
+    color: var(--app-muted);
+  }
+
   .search-results-modal {
     @apply mt-3 max-h-[60vh] overflow-y-auto rounded-xl;
   }

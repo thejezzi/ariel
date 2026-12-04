@@ -85,7 +85,10 @@ Ariel builds the search index on the server and exposes it at
 - click-to-open centered search UI
 - `/` keyboard shortcut
 - `Cmd/Ctrl+K` keyboard shortcut
-- `F3` / `Cmd/Ctrl+G` to step through in-page matches
+- `n` / `N` (Neovim-style), `F3` / `Shift+F3` and `Cmd/Ctrl+G` to step through
+  in-page matches; matches form a ring, so stepping past the ends wraps
+- `Esc` clears the in-page highlights (and closes search or a menu first)
+- `?` opens the shortcut list
 - result highlighting in titles and snippets
 - persistent in-page highlights until manually cleared
 
