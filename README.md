@@ -5,7 +5,7 @@ Local documentation renderer for a simple `docs/` folder.
 ## Features
 
 - Markdown and MDX support
-- Mermaid diagrams, with an expand toggle and a fullscreen view with zoom
+- Mermaid diagrams and images, with expand and fullscreen (pan and zoom)
 - Expandable tables for wide content
 - Syntax highlighting with a copy button per code block
 - Sidebar tree from directory structure, collapsible into a narrow rail
@@ -95,6 +95,8 @@ The button next to the collapse toggle at the bottom of the nav opens the
 - **Live reload** — Auto / On click / Off; see below. Hidden without `--watcher`.
 - **Width** — Compact keeps the reading column, Expanded drops the width caps so
   the text grows up to the "On this page" column. Stored under `docs-renderer-width`.
+  While the page is expanded, the per-artifact **Expand** button is hidden: there
+  is no wider column left to break out into.
 - **Theme** — System, Light, Dark, Dracula, Tokyo Night, Catppuccin, Sublime.
   Stored under `docs-renderer-theme`.
 

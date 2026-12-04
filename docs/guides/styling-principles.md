@@ -33,8 +33,13 @@ Sections step down from there: `h2` at 1.5rem, `h3` at 1.25rem.
 ### 4. Let the reader take space
 
 The reading column is capped at roughly 70 characters. Anything wider — tables,
-diagrams — gets an **Expand** toggle that breaks out to the full main column, so
-the prose stays readable and the wide artifact still fits.
+diagrams, standalone images — gets an **Expand** toggle that breaks out to the
+full main column, so the prose stays readable and the wide artifact still fits.
+Diagrams and images additionally open **Fullscreen**, where they can be zoomed
+and panned.
+
+On the expanded page width the reading column is already gone, so there is
+nothing left to break out into and the **Expand** control is hidden.
 
 ### 5. Color lives in tokens
 

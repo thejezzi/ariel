@@ -43,10 +43,23 @@ MDX lets a page drop in JSX directly:
 > [!WARNING]
 > Broken internal links are marked inline.
 
-## Tables and code
+## Tables, images and code
 
-Tables get an **Expand** button when they are wider than the reading column,
-and every code block gets a copy button:
+Wide tables get an **Expand** button that breaks them out to the full main
+column. A paragraph that holds only an image does the same, and both images and
+diagrams add **Fullscreen** — a full-viewport view you can zoom and pan. Code
+blocks get a copy button:
+
+| element | actions |
+|---|---|
+| table | Expand |
+| standalone image | Expand, Fullscreen |
+| Mermaid diagram | Expand, Fullscreen |
+| code block | Copy |
+
+The **Expand** button disappears while the page width is set to Expanded, since
+the reading column is already gone. See
+[Theme Customization](./theme-customization.md) for the width setting.
 
 | option | default | effect |
 |---|---|---|

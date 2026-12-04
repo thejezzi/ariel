@@ -26,6 +26,14 @@ beforeAll(async () => {
 		path.join(root, "guides", "guide.md"),
 		`# Guide\n\nIntro.\n\n## Section A\n\n${body}\n\n## Section B\n\nMore.\n`,
 	);
+	// A wide table: the fixture for the Expand control.
+	await fs.writeFile(
+		path.join(root, "guides", "table.md"),
+		`# Table page\n\n| column one | column two | column three |\n|---|---|---|\n${Array.from(
+			{ length: 8 },
+			(_, index) => `| ${index} | value ${index} | more text ${index} |`,
+		).join("\n")}\n`,
+	);
 	server = await startServer({ docsDir: root, port: 0, watcher: true });
 	browser = await chromium.launch();
 });
@@ -236,6 +244,32 @@ describe("settings menu", () => {
 		expect((await box(page, ".doc-prose")).width).toBeGreaterThan(before.width);
 		await page.selectOption("#theme-select", "dracula");
 		expect(await page.evaluate(() => document.documentElement.classList.contains("theme-dracula"))).toBe(true);
+	});
+});
+
+describe("expanding a wide artifact", () => {
+	// An expanded page already uses the whole main column, so expanding a single
+	// table into it would change nothing. The control goes away instead.
+	it("offers Expand on the compact width and drops it once the page is expanded", async () => {
+		const page = await openPage({ route: "guides/table" });
+		// Stable selector: the label flips to Collapse once expanded.
+		const expand = page.locator(".media-expand");
+		await expect(expand.textContent()).resolves.toBe("Expand");
+		expect(await expand.isVisible()).toBe(true);
+
+		const prose = await box(page, ".doc-prose");
+		const table = await box(page, ".table-scroll");
+		await expand.click();
+		expect((await box(page, ".table-scroll")).width).toBeGreaterThan(table.width);
+		expect((await box(page, ".table-scroll")).right).toBeGreaterThan(prose.right);
+
+		await openMenu(page);
+		await page.selectOption("#width-select", "expanded");
+		expect(await expand.isVisible()).toBe(false);
+
+		// Back to compact, the control returns.
+		await page.selectOption("#width-select", "compact");
+		expect(await expand.isVisible()).toBe(true);
 	});
 });
 

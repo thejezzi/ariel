@@ -867,9 +867,21 @@ function initSearch() {
 }
 
 function applyWidth(width) {
-	// Expanded drops the reading column and uses the whole main area.
+	// Expanded drops the reading column and uses the whole main area, so there is
+	// nothing left for an individual artifact to expand into.
 	document.documentElement.classList.toggle("width-expanded", width === "expanded");
 	localStorage.setItem(WIDTH_STORAGE_KEY, width);
+	syncExpandControls();
+}
+
+// Expanding one table or diagram breaks it out to the full main column. On the
+// expanded page width that column is already in use, so the control is dropped
+// instead of offering a toggle that would not move anything.
+function syncExpandControls() {
+	const expanded = document.documentElement.classList.contains("width-expanded");
+	document.querySelectorAll(".media-expand").forEach((button) => {
+		button.hidden = expanded;
+	});
 }
 
 function initWidth() {
@@ -1202,25 +1214,25 @@ async function renderMermaid() {
 	}
 }
 
-function ensureMermaidDialog() {
-	let dialog = document.getElementById("mermaid-dialog");
+function ensureMediaDialog() {
+	let dialog = document.getElementById("media-dialog");
 	if (dialog) return dialog;
 
 	dialog = document.createElement("dialog");
-	dialog.id = "mermaid-dialog";
-	dialog.className = "mermaid-dialog";
+	dialog.id = "media-dialog";
+	dialog.className = "media-dialog";
 	dialog.innerHTML = `
-    <div class="mermaid-dialog-panel">
-      <div class="mermaid-dialog-header">
-        <div class="mermaid-dialog-title">Diagram</div>
-        <div class="mermaid-dialog-controls">
-          <button type="button" class="mermaid-zoom-button" data-zoom-action="out" aria-label="Zoom out">−</button>
-          <button type="button" class="mermaid-zoom-button" data-zoom-action="reset" aria-label="Reset zoom">Reset</button>
-          <button type="button" class="mermaid-zoom-button" data-zoom-action="in" aria-label="Zoom in">+</button>
-          <button type="button" class="mermaid-dialog-close" aria-label="Close diagram">Close</button>
+    <div class="media-dialog-panel">
+      <div class="media-dialog-header">
+        <div class="media-dialog-title">Preview</div>
+        <div class="media-dialog-controls">
+          <button type="button" class="media-zoom-button" data-zoom-action="out" aria-label="Zoom out">−</button>
+          <button type="button" class="media-zoom-button" data-zoom-action="reset" aria-label="Reset zoom">Reset</button>
+          <button type="button" class="media-zoom-button" data-zoom-action="in" aria-label="Zoom in">+</button>
+          <button type="button" class="media-dialog-close" aria-label="Close preview">Close</button>
         </div>
       </div>
-      <div class="mermaid-dialog-body"></div>
+      <div class="media-dialog-body"></div>
     </div>
   `;
 
@@ -1229,11 +1241,11 @@ function ensureMermaidDialog() {
 	});
 
 	dialog
-		.querySelector(".mermaid-dialog-close")
+		.querySelector(".media-dialog-close")
 		?.addEventListener("click", () => dialog.close());
 	dialog.querySelectorAll("[data-zoom-action]").forEach((button) => {
 		button.addEventListener("click", () =>
-			adjustMermaidZoom(button.getAttribute("data-zoom-action")),
+			adjustMediaZoom(button.getAttribute("data-zoom-action")),
 		);
 	});
 
@@ -1261,21 +1273,21 @@ function getMermaidSvgMetrics(block) {
 	return width > 0 && height > 0 ? { width, height } : null;
 }
 
-function setMermaidZoom(clone, zoom) {
+function setMediaZoom(clone, zoom) {
 	clone.dataset.zoom = String(zoom);
-	clone.style.setProperty("--mermaid-zoom", String(zoom));
+	clone.style.setProperty("--media-zoom", String(zoom));
 }
 
-function setMermaidPan(clone, x, y) {
+function setMediaPan(clone, x, y) {
 	clone.dataset.panX = String(x);
 	clone.dataset.panY = String(y);
-	clone.style.setProperty("--mermaid-pan-x", `${x}px`);
-	clone.style.setProperty("--mermaid-pan-y", `${y}px`);
+	clone.style.setProperty("--media-pan-x", `${x}px`);
+	clone.style.setProperty("--media-pan-y", `${y}px`);
 }
 
-function adjustMermaidZoom(action) {
-	const dialog = document.getElementById("mermaid-dialog");
-	const clone = dialog?.querySelector(".mermaid-block-expanded");
+function adjustMediaZoom(action) {
+	const dialog = document.getElementById("media-dialog");
+	const clone = dialog?.querySelector(".media-zoomed");
 	if (!clone) return;
 
 	const currentZoom = Number(clone.dataset.zoom || "1");
@@ -1285,35 +1297,36 @@ function adjustMermaidZoom(action) {
 	if (action === "out") nextZoom = Math.max(currentZoom / 1.2, 0.4);
 	if (action === "reset") {
 		nextZoom = 1;
-		setMermaidPan(clone, 0, 0);
+		setMediaPan(clone, 0, 0);
 	}
 
-	setMermaidZoom(clone, nextZoom);
+	setMediaZoom(clone, nextZoom);
 }
 
-function enlargeMermaidClone(sourceBlock, clone) {
-	const sourceMetrics = getMermaidSvgMetrics(sourceBlock);
-	const sourceRenderedWidth = sourceBlock.getBoundingClientRect().width || 0;
+function enlargeMediaClone(source, clone) {
+	const sourceMetrics = source.matches("img")
+		? { width: source.naturalWidth, height: source.naturalHeight }
+		: getMermaidSvgMetrics(source);
+	const sourceRenderedWidth = source.getBoundingClientRect().width || 0;
 	const naturalWidth = sourceMetrics?.width || sourceRenderedWidth || 800;
-	// Fill the dialog body (minus its p-4 padding) so the diagram uses the space.
+	// Fill the dialog body (minus its p-4 padding) so the media uses the space.
 	const available = (clone.parentElement?.clientWidth || 0) - 32;
 
+	// A large diagram is scaled up to the space; a large image is fitted inside it,
+	// since blowing a screenshot past the viewport only loses detail.
+	const baseWidth = source.matches("img")
+		? Math.max(1, Math.min(naturalWidth, available || naturalWidth))
+		: Math.max(320, naturalWidth, available);
+
 	clone.dataset.baseWidth = String(naturalWidth);
-	clone.style.width = `${Math.max(320, naturalWidth, available)}px`;
-	setMermaidZoom(clone, 1);
-	setMermaidPan(clone, 0, 0);
+	clone.style.width = `${baseWidth}px`;
+	setMediaZoom(clone, 1);
+	setMediaPan(clone, 0, 0);
 }
 
-function setupMermaidPanAndZoom(dialog, clone) {
-	const body = dialog.querySelector(".mermaid-dialog-body");
+function setupMediaPanAndZoom(dialog, clone) {
+	const body = dialog.querySelector(".media-dialog-body");
 	if (!body || !clone) return;
-
-	body.onwheel = null;
-	body.onpointerdown = null;
-	body.onpointermove = null;
-	body.onpointerup = null;
-	body.onpointercancel = null;
-	body.style.cursor = "grab";
 
 	let isDragging = false;
 	let pointerId = null;
@@ -1322,19 +1335,16 @@ function setupMermaidPanAndZoom(dialog, clone) {
 	let startPanX = 0;
 	let startPanY = 0;
 
-	body.addEventListener(
-		"wheel",
-		(event) => {
-			event.preventDefault();
-			const currentZoom = Number(clone.dataset.zoom || "1");
-			const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-			const nextZoom = Math.min(4, Math.max(0.4, currentZoom * factor));
-			setMermaidZoom(clone, nextZoom);
-		},
-		{ passive: false },
-	);
+	// The dialog is reused for every preview, so these are assigned rather than
+	// added: an accumulated listener set would keep old, detached clones alive.
+	body.onwheel = (event) => {
+		event.preventDefault();
+		const currentZoom = Number(clone.dataset.zoom || "1");
+		const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
+		setMediaZoom(clone, Math.min(4, Math.max(0.4, currentZoom * factor)));
+	};
 
-	body.addEventListener("pointerdown", (event) => {
+	body.onpointerdown = (event) => {
 		if (event.button !== 0) return;
 		isDragging = true;
 		pointerId = event.pointerId;
@@ -1344,14 +1354,16 @@ function setupMermaidPanAndZoom(dialog, clone) {
 		startPanY = Number(clone.dataset.panY || "0");
 		body.style.cursor = "grabbing";
 		body.setPointerCapture?.(pointerId);
-	});
+	};
 
-	body.addEventListener("pointermove", (event) => {
+	body.onpointermove = (event) => {
 		if (!isDragging || event.pointerId !== pointerId) return;
-		const deltaX = event.clientX - startX;
-		const deltaY = event.clientY - startY;
-		setMermaidPan(clone, startPanX + deltaX, startPanY + deltaY);
-	});
+		setMediaPan(
+			clone,
+			startPanX + (event.clientX - startX),
+			startPanY + (event.clientY - startY),
+		);
+	};
 
 	const stopDragging = (event) => {
 		if (!isDragging || (pointerId !== null && event.pointerId !== pointerId))
@@ -1362,8 +1374,9 @@ function setupMermaidPanAndZoom(dialog, clone) {
 		pointerId = null;
 	};
 
-	body.addEventListener("pointerup", stopDragging);
-	body.addEventListener("pointercancel", stopDragging);
+	body.onpointerup = stopDragging;
+	body.onpointercancel = stopDragging;
+	body.style.cursor = "grab";
 }
 
 async function renderExpandedMermaid(clone) {
@@ -1384,14 +1397,20 @@ async function renderExpandedMermaid(clone) {
 	return true;
 }
 
-async function openMermaidDialog(sourceBlock) {
-	const dialog = ensureMermaidDialog();
-	const body = dialog.querySelector(".mermaid-dialog-body");
+// Fullscreen preview for any block media: a diagram renders again at the dialog
+// size, an image is simply shown large. Both pan and zoom.
+async function openMediaDialog(source, label) {
+	const dialog = ensureMediaDialog();
+	const body = dialog.querySelector(".media-dialog-body");
 	if (!body) return;
 
+	const title = dialog.querySelector(".media-dialog-title");
+	if (title) title.textContent = label;
+
 	body.innerHTML = "";
-	const clone = sourceBlock.cloneNode(true);
-	clone.classList.add("mermaid-block-expanded");
+	const clone = source.cloneNode(true);
+	clone.classList.add("media-zoomed");
+	clone.removeAttribute("id");
 	body.appendChild(clone);
 
 	if (typeof dialog.showModal === "function") {
@@ -1400,56 +1419,86 @@ async function openMermaidDialog(sourceBlock) {
 		dialog.setAttribute("open", "open");
 	}
 
-	const rerendered = await renderExpandedMermaid(clone);
-	if (!rerendered) {
-		const fallbackSvg = clone.querySelector("svg");
-		if (fallbackSvg) {
-			fallbackSvg.style.width = "100%";
-			fallbackSvg.style.height = "auto";
-			fallbackSvg.style.maxWidth = "none";
+	if (source.matches(".mermaid")) {
+		const rerendered = await renderExpandedMermaid(clone);
+		if (!rerendered) {
+			const fallbackSvg = clone.querySelector("svg");
+			if (fallbackSvg) {
+				fallbackSvg.style.width = "100%";
+				fallbackSvg.style.height = "auto";
+				fallbackSvg.style.maxWidth = "none";
+			}
 		}
 	}
 
-	enlargeMermaidClone(sourceBlock, clone);
-	setupMermaidPanAndZoom(dialog, clone);
+	enlargeMediaClone(source, clone);
+	setupMediaPanAndZoom(dialog, clone);
+}
+
+// One action row for every block artifact, so tables, diagrams and images behave
+// the same. Expand is a no-op on the expanded page width and is hidden there.
+function addMediaActions(wrap, { source, label, fullscreen = false }) {
+	const actions = document.createElement("div");
+	actions.className = "media-actions";
+
+	const expand = document.createElement("button");
+	expand.type = "button";
+	expand.className = "media-action media-expand";
+	expand.textContent = "Expand";
+	expand.setAttribute("aria-expanded", "false");
+	expand.addEventListener("click", () => {
+		const expanded = wrap.classList.toggle("media-wrap-expanded");
+		actions.classList.toggle("media-actions-expanded", expanded);
+		expand.textContent = expanded ? "Collapse" : "Expand";
+		expand.setAttribute("aria-expanded", String(expanded));
+	});
+	actions.appendChild(expand);
+
+	if (fullscreen) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "media-action";
+		button.textContent = "Fullscreen";
+		button.addEventListener("click", () => {
+			openMediaDialog(source, label).catch(console.error);
+		});
+		actions.appendChild(button);
+	}
+
+	wrap.before(actions);
+	return { actions, expand };
 }
 
 function enhanceMermaidBlocks() {
 	document.querySelectorAll("#page-content .mermaid").forEach((block) => {
-		if (block.parentElement?.classList.contains("mermaid-inline-wrap")) return;
+		if (block.parentElement?.classList.contains("media-wrap")) return;
 
 		block.classList.add("mermaid-block");
 
 		const wrap = document.createElement("div");
-		wrap.className = "mermaid-inline-wrap";
-
-		const actions = document.createElement("div");
-		actions.className = "mermaid-inline-actions";
-
-		const widenButton = document.createElement("button");
-		widenButton.type = "button";
-		widenButton.className = "mermaid-expand-button";
-		widenButton.textContent = "Expand";
-		widenButton.setAttribute("aria-expanded", "false");
-		widenButton.addEventListener("click", () => {
-			const expanded = wrap.classList.toggle("mermaid-inline-wrap-expanded");
-			widenButton.textContent = expanded ? "Collapse" : "Expand";
-			widenButton.setAttribute("aria-expanded", String(expanded));
-		});
-
-		const button = document.createElement("button");
-		button.type = "button";
-		button.className = "mermaid-expand-button";
-		button.textContent = "Fullscreen";
-		button.addEventListener("click", () => {
-			openMermaidDialog(block).catch(console.error);
-		});
-
+		wrap.className = "media-wrap";
 		block.parentNode.insertBefore(wrap, block);
-		wrap.appendChild(actions);
-		actions.appendChild(widenButton);
-		actions.appendChild(button);
 		wrap.appendChild(block);
+
+		addMediaActions(wrap, { source: block, label: "Diagram", fullscreen: true });
+	});
+}
+
+// A paragraph that holds nothing but an image is a figure: it gets the same
+// Expand and Fullscreen actions as a table. An image inline with text stays a
+// word-sized inline element and keeps no controls.
+function enhanceImages() {
+	document.querySelectorAll("#page-content p > img").forEach((img) => {
+		const paragraph = img.closest("p");
+		if (!paragraph || paragraph.querySelectorAll("img").length !== 1) return;
+		if (paragraph.textContent.trim() !== "") return;
+
+		paragraph.classList.add("media-wrap");
+		addMediaActions(paragraph, {
+			source: img,
+			label: img.alt || "Image",
+			fullscreen: true,
+		});
 	});
 }
 
@@ -1544,25 +1593,8 @@ function enhanceCodeBlocks() {
 function enhanceTableExpandToggles() {
 	// Only top-level tables break out; nested ones stay inside their block.
 	document.querySelectorAll("#page-content > .table-scroll").forEach((wrap) => {
-		if (wrap.previousElementSibling?.classList.contains("table-expand-actions")) return;
-
-		const actions = document.createElement("div");
-		actions.className = "table-expand-actions";
-
-		const button = document.createElement("button");
-		button.type = "button";
-		button.className = "table-expand-button";
-		button.textContent = "Expand";
-		button.setAttribute("aria-expanded", "false");
-		button.addEventListener("click", () => {
-			const expanded = wrap.classList.toggle("table-scroll-expanded");
-			actions.classList.toggle("table-expand-actions-expanded", expanded);
-			button.textContent = expanded ? "Collapse" : "Expand";
-			button.setAttribute("aria-expanded", String(expanded));
-		});
-
-		actions.appendChild(button);
-		wrap.before(actions);
+		if (wrap.previousElementSibling?.classList.contains("media-actions")) return;
+		addMediaActions(wrap, { source: wrap.querySelector("table"), label: "Table" });
 	});
 }
 
@@ -1578,6 +1610,8 @@ function enhanceContent() {
 	enhanceTableExpandToggles();
 	enhanceCodeBlocks();
 	enhanceMermaidBlocks();
+	enhanceImages();
+	syncExpandControls();
 	enhanceReviewElements();
 	annotateCurrentPage();
 	hideSelectionToolbar();
