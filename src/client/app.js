@@ -797,6 +797,40 @@ function clearSearchHighlights() {
 	if (label) label.textContent = "";
 }
 
+// Wraps the part of each text node that belongs to a match in its own <mark>.
+function markRun(nodes, matcher) {
+	const text = nodes.map((node) => node.nodeValue).join("");
+	const matches = [...text.matchAll(matcher)].filter((m) => m[0]);
+	if (!matches.length) return;
+
+	let offset = 0;
+	for (const node of nodes) {
+		const value = node.nodeValue;
+		const from = offset;
+		offset += value.length;
+		const parts = [];
+		for (const match of matches) {
+			const start = Math.max(match.index, from) - from;
+			const end = Math.min(match.index + match[0].length, offset) - from;
+			if (end > start) parts.push([start, end]);
+		}
+		if (!parts.length) continue;
+
+		const fragment = document.createDocumentFragment();
+		let last = 0;
+		for (const [start, end] of parts) {
+			fragment.appendChild(document.createTextNode(value.slice(last, start)));
+			const mark = document.createElement("mark");
+			mark.className = "search-highlight search-highlight-body";
+			mark.textContent = value.slice(start, end);
+			fragment.appendChild(mark);
+			last = end;
+		}
+		fragment.appendChild(document.createTextNode(value.slice(last)));
+		node.parentNode.replaceChild(fragment, node);
+	}
+}
+
 // focusInitial jumps to the first match. Callers decide: a static export always
 // has a route in location.hash, so "#/route" is not a sign of an in-page anchor.
 function highlightSearchMatches(focusInitial = true) {
@@ -811,7 +845,7 @@ function highlightSearchMatches(focusInitial = true) {
 
 	const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
 		acceptNode(node) {
-			if (!node.nodeValue?.trim()) return NodeFilter.FILTER_REJECT;
+			// Whitespace-only nodes stay: they are the space between `code` and text.
 			if (node.parentElement?.closest("script,style,mark"))
 				return NodeFilter.FILTER_REJECT;
 			return NodeFilter.FILTER_ACCEPT;
@@ -829,27 +863,19 @@ function highlightSearchMatches(focusInitial = true) {
 	const textNodes = [];
 	while (walker.nextNode()) textNodes.push(walker.currentNode);
 
+	// A match may run across inline elements (`code`, bold, links), so text is
+	// matched per run of neighbouring text nodes in one block, not per node. A
+	// table cell or paragraph boundary ends the run: "a</td><td>b" is not "ab".
+	const blockOf = (node) =>
+		node.parentElement.closest("p,li,td,th,h1,h2,h3,h4,h5,h6,pre,blockquote,dt,dd,figcaption,summary") || content;
+	const runs = [];
 	for (const node of textNodes) {
-		const text = node.nodeValue;
-		if (!text || !matcher.test(text)) continue;
-		matcher.lastIndex = 0;
-
-		const fragment = document.createDocumentFragment();
-		let lastIndex = 0;
-		text.replace(matcher, (match, offset) => {
-			fragment.appendChild(
-				document.createTextNode(text.slice(lastIndex, offset)),
-			);
-			const mark = document.createElement("mark");
-			mark.className = "search-highlight search-highlight-body";
-			mark.textContent = match;
-			fragment.appendChild(mark);
-			lastIndex = offset + match.length;
-			return match;
-		});
-		fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
-		node.parentNode.replaceChild(fragment, node);
+		const block = blockOf(node);
+		const last = runs[runs.length - 1];
+		if (last && last.block === block) last.nodes.push(node);
+		else runs.push({ block, nodes: [node] });
 	}
+	for (const { nodes } of runs) markRun(nodes, matcher);
 
 	const marks = [...content.querySelectorAll("mark.search-highlight-body")];
 	if (marks.length && focusInitial)
