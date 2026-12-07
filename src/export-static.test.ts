@@ -119,6 +119,78 @@ describe("static export", () => {
 		}
 	});
 
+	it("carries everything elements.js loads into the export", async () => {
+		// The point of this test: the export must look like the served page even
+		// when an element loads its own stylesheet, data and images. All three
+		// paths fail from file:// unless they travel inside the file.
+		await writeDocs({
+			"README.md": "# Home\n\n<red-card title=\"Karte\"></red-card>\n",
+			"elements.js": 'import "./elements/card.js";\n',
+			"elements/card.css": "red-card .t { color: rgb(7, 89, 133); font-weight: 700; }\n",
+			"elements/dot.svg":
+				'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#0ea5e9"/></svg>\n',
+			"data/people.json": JSON.stringify({ personen: [{ id: "a1", name: "Anna" }] }),
+			"elements/card.js": `
+import "./card.css";
+import dot from "./dot.svg";
+
+class RedCard extends HTMLElement {
+  async connectedCallback() {
+    if (this.dataset.ready) return;
+    this.dataset.ready = "on";
+    const people = await fetch("/docs-assets/data/people.json").then((r) => r.json());
+    const title = document.createElement("span");
+    title.className = "t";
+    title.textContent = this.getAttribute("title") || "card";
+    const icon = document.createElement("img");
+    icon.src = dot;
+    const names = document.createElement("p");
+    names.textContent = people.personen.map((p) => p.name).join(", ");
+    this.append(title, icon, names);
+  }
+}
+customElements.define("red-card", RedCard);
+`,
+		});
+
+		const { outputFile } = await exportDocs();
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext({ offline: true });
+			const page = await context.newPage();
+			const errors: string[] = [];
+			page.on("console", (message) => {
+				if (message.type() === "error") errors.push(message.text());
+			});
+			await page.goto(`file://${outputFile}`);
+
+			// Everything the element needs resolved, with nothing fetched over
+			// the network: no file:// fetch of a docs path, no missing image.
+			await page.waitForFunction(
+				() => document.querySelector("red-card")?.querySelector("p")?.textContent === "Anna",
+			);
+			const state = await page.evaluate(() => {
+				const card = document.querySelector("red-card")!;
+				return {
+					height: Math.round(card.getBoundingClientRect().height),
+					imageLoaded: (card.querySelector("img") as HTMLImageElement).naturalWidth,
+					// The stylesheet it imported is applied, not left as text.
+					titleWeight: getComputedStyle(card.querySelector(".t")!).fontWeight,
+					titleColor: getComputedStyle(card.querySelector(".t")!).color,
+				};
+			});
+
+			expect(state.height).toBeGreaterThan(0);
+			expect(state.imageLoaded).toBeGreaterThan(0);
+			expect(state.titleWeight).toBe("700");
+			expect(state.titleColor).toBe("rgb(7, 89, 133)");
+			expect(errors).toEqual([]);
+			await context.close();
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("renders and navigates offline in a browser", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nGo to [the guide](guides/install.md).\n",

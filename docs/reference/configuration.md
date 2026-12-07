@@ -125,9 +125,27 @@ When a target page or anchor is missing, Ariel renders an inline warning indicat
 If the docs folder contains `elements.js`, the page loads it from
 `/docs-assets/elements.js` and can register custom elements for MDX pages. A
 static export bundles the file first — including its own imports — and carries
-the result as a data URL, so custom elements upgrade there too. Elements that
-`fetch()` a data file at runtime still need that file to be reachable, which a
-single-file export cannot provide.
+the result as a data URL, so custom elements upgrade there too.
+
+Everything an element reaches for travels inside the export, so a page looks the
+same served and offline:
+
+| what the element does | export |
+|---|---|
+| `import "./el/thing.js"` | inlined into the bundle |
+| `import "./a.css"` | becomes a `<style>` in the document |
+| `import icon from "./x.svg"` | becomes a data URL |
+| `fetch("/docs-assets/data/x.json")` | the path is rewritten to a data URL |
+
+Two limits remain, both structural:
+
+- A path **built at runtime** (`\`/docs-assets/${name}.json\``) cannot be
+  rewritten; only literal paths are. Pass data in as a component attribute
+  instead, or keep the file reachable next to the export.
+- **Server endpoints** cannot exist in a file. An element that calls
+  `/api/query/<name>` or `/api/login/<service>` renders its empty state in the
+  export. That is why a page with a live query looks different from one that
+  only uses local data.
 
 ## MDX and inline HTML
 

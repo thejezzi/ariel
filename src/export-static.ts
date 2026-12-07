@@ -48,12 +48,32 @@ const ASSET_MIME: Record<string, string> = {
 	".webp": "image/webp",
 	".avif": "image/avif",
 	".ico": "image/x-icon",
+	// Elements commonly fetch data at runtime; a data URL keeps that working
+	// from file://, where a plain fetch of the path is blocked.
+	".json": "application/json",
+	".txt": "text/plain",
+	".csv": "text/csv",
+	".md": "text/markdown",
+	".woff": "font/woff",
+	".woff2": "font/woff2",
 };
 
 async function fileToDataUrl(filePath: string): Promise<string> {
-	const data = await fs.readFile(filePath);
 	const mime = ASSET_MIME[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
+	const data = await fs.readFile(filePath);
 	return `data:${mime};base64,${data.toString("base64")}`;
+}
+
+// The docs-relative path a /docs-assets/ URL points at, or null when it escapes
+// the docs folder. Every caller resolves through this, so the containment check
+// cannot drift between them.
+function docsAssetPath(docsDir: string, rawPath: string): string | null {
+	const [filePart] = rawPath.split("#");
+	if (!filePart) return null;
+	const root = path.resolve(docsDir);
+	const absolute = path.resolve(root, decodeURIComponent(filePart));
+	if (!absolute.startsWith(root + path.sep)) return null;
+	return absolute;
 }
 
 // Images and other local assets become data URLs so the export stays a single
@@ -65,10 +85,8 @@ async function inlineAssets(html: string, docsDir: string): Promise<{ html: stri
 
 	for (const [, rawPath] of html.matchAll(pattern)) {
 		if (replacements.has(rawPath)) continue;
-		const [filePart] = rawPath.split("#");
-		const absolute = path.resolve(docsDir, decodeURIComponent(filePart));
-		// Never read outside the docs folder.
-		if (!absolute.startsWith(path.resolve(docsDir) + path.sep)) continue;
+		const absolute = docsAssetPath(docsDir, rawPath);
+		if (!absolute) continue;
 		try {
 			replacements.set(rawPath, await fileToDataUrl(absolute));
 			count += 1;
@@ -195,13 +213,16 @@ async function loadMermaid(): Promise<string> {
 	}
 }
 
-// elements.js registers custom elements for MDX pages on the server. An export
-// has no /docs-assets route, so the client imports the source as a data URL
-// instead (allowed from file://, unlike a relative module import).
+// An export has no /docs-assets route and no server, so everything elements.js
+// reaches for has to travel inside the file:
 //
-// The file itself may import siblings (`import "./red-warn.js"`), which a data
-// URL cannot resolve — its base is the data URL, not the docs folder. So the
-// module graph is bundled first; every import ends up inside the one string.
+// - `import "./red-warn.js"` — a data URL has no base, so the module graph is
+//   bundled first and every import ends up in the one string.
+// - `import "./a.css"` — esbuild cannot emit CSS into a string bundle, so a
+//   plugin turns it into a <style> element at load time.
+// - `import icon from "./x.png"` — becomes a data URL.
+// - `fetch("/docs-assets/data/x.json")` at runtime — a file:// page cannot
+//   fetch itself, so those literals are rewritten to data URLs afterwards.
 async function elementsDataUrl(docsDir: string): Promise<string> {
 	const entry = path.join(docsDir, "elements.js");
 	try {
@@ -209,6 +230,31 @@ async function elementsDataUrl(docsDir: string): Promise<string> {
 	} catch {
 		return "";
 	}
+
+	const assets: esbuild.Plugin = {
+		name: "docs-assets",
+		setup(build) {
+			build.onLoad({ filter: /\.css$/ }, async (args) => {
+				const text = await fs.readFile(args.path, "utf8");
+				// Keep the stylesheet in the document, not in a shadow root: the
+				// element modules style themselves by tag name, exactly as they do
+				// when the server serves them.
+				const source = [
+					`const text = ${JSON.stringify(text)};`,
+					`const style = document.createElement("style");`,
+					`style.textContent = text;`,
+					`document.head.append(style);`,
+					`export default text;`,
+				].join("\n");
+				return { contents: source, loader: "js" };
+			});
+			build.onLoad({ filter: /\.(png|jpe?g|gif|svg|webp|avif|ico|woff2?)$/ }, async (args) => {
+				const url = await fileToDataUrl(args.path);
+				return { contents: `export default ${JSON.stringify(url)};`, loader: "js" };
+			});
+		},
+	};
+
 	let code: string;
 	try {
 		const built = await esbuild.build({
@@ -219,11 +265,10 @@ async function elementsDataUrl(docsDir: string): Promise<string> {
 			platform: "browser",
 			target: "es2020",
 			logLevel: "silent",
+			plugins: [assets],
 		});
 		code = built.outputFiles[0].text;
 	} catch (error) {
-		// A broken elements.js must not fail the whole export; the fallback
-		// source still runs anything that needs no resolution.
 		console.warn(
 			`elements.js could not be bundled (${
 				error instanceof Error ? error.message.split("\n")[0] : String(error)
@@ -231,7 +276,38 @@ async function elementsDataUrl(docsDir: string): Promise<string> {
 		);
 		code = await fs.readFile(entry, "utf8");
 	}
-	return `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
+
+	return `data:text/javascript;base64,${Buffer.from(await inlineRuntimeAssets(code, docsDir)).toString("base64")}`;
+}
+
+// Paths an element fetches or assigns at runtime stay literal in the bundle, and
+// a page opened from disk cannot request them. Each one that exists becomes a
+// data URL, which is fetched and assigned like any other URL. A path built from
+// a variable cannot be rewritten this way; it keeps failing like before.
+async function inlineRuntimeAssets(code: string, docsDir: string): Promise<string> {
+	const paths = new Set<string>();
+	for (const [, , rawPath] of code.matchAll(/(["'`])(\/docs-assets\/[^"'`]+)\1/g)) {
+		paths.add(rawPath);
+	}
+	if (paths.size === 0) return code;
+
+	const replacements = new Map<string, string>();
+	for (const rawPath of paths) {
+		const relative = rawPath.slice("/docs-assets/".length);
+		const absolute = docsAssetPath(docsDir, relative);
+		if (!absolute) continue;
+		try {
+			replacements.set(rawPath, await fileToDataUrl(absolute));
+		} catch {
+			// Missing file: leave the path, so the element fails as it did before.
+		}
+	}
+	if (replacements.size === 0) return code;
+
+	return [...replacements].reduce(
+		(current, [rawPath, dataUrl]) => current.split(rawPath).join(dataUrl),
+		code,
+	);
 }
 
 function injectExport(

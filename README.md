@@ -298,7 +298,10 @@ Only localhost browsers may use it. Run with `playwright` installed if a service
   Playwright; Safari and Chromium forks without a channel fall back to Chrome.
 - If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
   Use it to register custom elements for MDX pages. A static export bundles the file with
-  its imports and carries it as a data URL, so custom elements upgrade there too.
+  its imports and carries it as a data URL, so custom elements upgrade there too. Styles,
+  images and literal `/docs-assets/` data paths an element imports or fetches are inlined
+  as well; `/api/query/…` endpoints cannot exist in a file, so those elements render their
+  empty state offline.
 - Raw HTML works in `.md` (via `rehype-raw`, Markdown inside it still parses) and in
   `.mdx` as JSX — use `className`, not `class`.
 - An `.mdx` page can import a component next to it (`import Card from "./components/Card.jsx"`),
