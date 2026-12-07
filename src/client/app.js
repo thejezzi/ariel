@@ -1239,6 +1239,12 @@ function scrollToHash(hash) {
 let anchorFlashTimer = null;
 
 function flashAnchorTarget(target) {
+	// An empty anchor (`<a id="x"></a>` in front of a table cell's text) has no
+	// box of its own: flashing it shows only a thin bar. Flash what it labels.
+	if (!target.textContent.trim()) {
+		target =
+			target.closest("td,th,li,p,dt,dd,blockquote") || target.parentElement || target;
+	}
 	clearTimeout(anchorFlashTimer);
 	document.querySelectorAll(".anchor-target-flash").forEach((element) => {
 		element.classList.remove("anchor-target-flash");

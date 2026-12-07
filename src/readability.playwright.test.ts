@@ -160,6 +160,30 @@ describe("readable documentation layout", () => {
 		}
 	});
 
+	it("flashes the whole table cell for an empty anchor inside it", async () => {
+		await fs.mkdir(root, { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nstart\n");
+		await fs.writeFile(
+			path.join(root, "kontakte.md"),
+			'# Kontakte\n\n| Thema | Name |\n|---|---|\n| PM | <a id="max-muster"></a>Max Muster |\n',
+		);
+		const server = await startServer({ docsDir: root, port: 0 });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+			await page.goto(`http://127.0.0.1:${server.port}/kontakte#max-muster`);
+			await page.waitForSelector(".anchor-target-flash");
+			const flashed = page.locator(".anchor-target-flash");
+			expect(await flashed.evaluate((el) => el.tagName)).toBe("TD");
+			expect(await flashed.textContent()).toBe("Max Muster");
+			const box = await flashed.boundingBox();
+			expect(box!.width).toBeGreaterThan(40);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
 	it("pins a table header on scroll and opens the table fullscreen", async () => {
 		await fs.mkdir(root, { recursive: true });
 		const rows = Array.from(
