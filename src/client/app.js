@@ -443,8 +443,38 @@ function subsequenceScore(text, query, weight) {
 	return match ? Math.max(1, Math.round(weight * match.quality)) : 0;
 }
 
-function highlightText(text, query) {
+// Multi-word queries that match nowhere as a phrase: every word must occur in
+// the page, exactly or within the fuzzy distance. Returns the text each word
+// matched (so a typo is highlighted as the word the page really uses), or null.
+function multiWordTerms(doc, query) {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	if (words.length < 2) return null;
+	const haystack = [doc.title, ...doc.headings, doc.bodyText].join(" ");
+	const lower = haystack.toLowerCase();
+	const terms = [];
+	for (const word of words) {
+		if (lower.includes(word)) terms.push(word);
+		else {
+			const match = findFuzzyMatch(haystack, word);
+			if (!match) return null;
+			terms.push(match.text);
+		}
+	}
+	return terms;
+}
+
+function highlightText(text, query, terms = null) {
 	if (!query) return escapeHtml(text);
+	if (terms) {
+		const alternatives = [...terms]
+			.sort((a, b) => b.length - a.length)
+			.map((term) => escapeRegExp(escapeHtml(term)))
+			.join("|");
+		return escapeHtml(text).replace(
+			new RegExp(`(${alternatives})`, "ig"),
+			'<mark class="search-highlight">$1</mark>',
+		);
+	}
 	const escapedQuery = escapeRegExp(query);
 	if (text.toLowerCase().includes(query.toLowerCase())) {
 		return escapeHtml(text).replace(
@@ -470,8 +500,18 @@ function highlightText(text, query) {
 	return html + escapeHtml(text.slice(last));
 }
 
-function buildSearchSnippet(doc, query) {
+function buildSearchSnippet(doc, query, terms = null) {
 	const lowerBody = doc.bodyText.toLowerCase();
+	if (terms) {
+		const found = terms
+			.map((term) => ({ index: lowerBody.indexOf(term.toLowerCase()), term }))
+			.filter((hit) => hit.index !== -1)
+			.sort((a, b) => a.index - b.index)[0];
+		if (!found) return doc.bodyText.slice(0, 160);
+		const start = Math.max(0, found.index - 50);
+		const end = Math.min(doc.bodyText.length, found.index + found.term.length + 90);
+		return `${start > 0 ? "…" : ""}${doc.bodyText.slice(start, end)}${end < doc.bodyText.length ? "…" : ""}`;
+	}
 	const lowerQuery = query.toLowerCase();
 	const exactIndex = lowerBody.indexOf(lowerQuery);
 	const fuzzyMatch = exactIndex === -1 ? findFuzzyMatch(doc.bodyText, query) : null;
@@ -504,6 +544,9 @@ function scoreSearchDoc(doc, query) {
 		score += 45;
 	if (doc.bodyText.toLowerCase().includes(q)) score += 10;
 	if (score) return score;
+
+	// Below the weakest exact match (10), above nothing: phrase misses only.
+	if (multiWordTerms(doc, q)) return 2;
 
 	// Every fuzzy score stays below the weakest exact match (10).
 	let headingScore = 0;
@@ -627,12 +670,17 @@ function runSearch(query) {
 		results
 		.map(({ doc, score }) => {
 			const targetRoute = findSearchTarget(doc, q);
-			const resultQuery = score < 10 ? findFuzzyResultQuery(doc, q) : q;
+			const terms = score < 10 ? multiWordTerms(doc, q) : null;
+			const resultQuery = terms
+				? terms.join("\n")
+				: score < 10
+					? findFuzzyResultQuery(doc, q)
+					: q;
 			return `
       <button type="button" class="search-result" data-route="${escapeHtml(targetRoute)}" data-query="${escapeHtml(resultQuery)}">
-        <div class="search-result-title">${highlightText(doc.title, q)}</div>
+        <div class="search-result-title">${highlightText(doc.title, q, terms)}</div>
         <div class="search-result-path">/${escapeHtml(doc.routePath)}</div>
-        <div class="search-result-snippet">${highlightText(buildSearchSnippet(doc, q), q)}</div>
+        <div class="search-result-snippet">${highlightText(buildSearchSnippet(doc, q, terms), q, terms)}</div>
       </button>
     `;
 		})
@@ -719,7 +767,13 @@ function highlightSearchMatches(focusInitial = true) {
 		},
 	});
 
-	const escapedQuery = escapeRegExp(query);
+	// Several terms (multi-word fuzzy hits) travel newline-separated.
+	const escapedQuery = query
+		.split("\n")
+		.filter(Boolean)
+		.sort((a, b) => b.length - a.length)
+		.map(escapeRegExp)
+		.join("|");
 	const matcher = new RegExp(escapedQuery, "ig");
 	const textNodes = [];
 	while (walker.nextNode()) textNodes.push(walker.currentNode);
