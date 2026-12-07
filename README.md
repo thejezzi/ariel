@@ -288,7 +288,11 @@ Only localhost browsers may use it. Run with `playwright` installed if a service
   the service host from that browser's profile. Chrome, Edge and Brave are started through
   Playwright; Safari and Chromium forks without a channel fall back to Chrome.
 - If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
-  Use it to register custom elements for MDX pages.
+  Use it to register custom elements for MDX pages. A static export carries the file
+  as a data URL, so custom elements upgrade there too.
+- Raw HTML works in `.md` (via `rehype-raw`, Markdown inside it still parses) and in
+  `.mdx` as JSX — use `className`, not `class`. `import` of a sibling `.jsx` file does
+  not resolve: define components inline, or use `elements.js`.
 
 ## Logo (optional)
 

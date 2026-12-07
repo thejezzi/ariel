@@ -1190,8 +1190,14 @@ function setupScrollSpy(entries) {
 
 // Optional: the docs folder may ship elements.js to define custom elements used in
 // MDX. The server only marks the body when the file exists: requesting a missing
-// one logs a module MIME/404 error on every page load.
-if (document.body.dataset.elements) import("/docs-assets/elements.js").catch(() => {});
+// one logs a module MIME/404 error on every page load. A static export has no
+// /docs-assets route, so it carries the source itself as a data URL.
+const elementsSource = document.body.dataset.elements;
+if (elementsSource) {
+	const url =
+		elementsSource === "on" ? "/docs-assets/elements.js" : elementsSource;
+	import(url).catch(() => {});
+}
 
 let mermaidModulePromise = null;
 let mermaidRenderCount = 0;

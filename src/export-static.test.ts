@@ -71,6 +71,30 @@ describe("static export", () => {
 		expect(html).not.toContain('src="/assets/ariel-logo.svg"');
 	});
 
+	it("carries elements.js into the export so custom elements still upgrade", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\n<hello-badge name=\"from-md\">fallback</hello-badge>\n",
+			"elements.js":
+				'class HelloBadge extends HTMLElement { connectedCallback() { this.textContent = `upgraded ${this.getAttribute("name")}`; } }\ncustomElements.define("hello-badge", HelloBadge);\n',
+		});
+
+		const { html, outputFile } = await exportDocs();
+		// No /docs-assets route exists offline, so the source travels as a data URL.
+		expect(html).toContain('<body data-elements="data:text/javascript;base64,');
+		expect(html).not.toContain("<body>");
+
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForFunction(
+				() => document.querySelector("hello-badge")?.textContent === "upgraded from-md",
+			);
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("renders and navigates offline in a browser", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nGo to [the guide](guides/install.md).\n",

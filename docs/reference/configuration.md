@@ -123,7 +123,47 @@ When a target page or anchor is missing, Ariel renders an inline warning indicat
 ## Elements
 
 If the docs folder contains `elements.js`, the page loads it from
-`/docs-assets/elements.js` and can register custom elements for MDX pages.
+`/docs-assets/elements.js` and can register custom elements for MDX pages. A
+static export carries the same file as a data URL, so custom elements upgrade
+there too. The file is plain browser JavaScript — relative imports inside it
+resolve against `/docs-assets/`, and in an export they resolve against nothing,
+so keep it self-contained.
+
+## MDX and inline HTML
+
+| source | works in `.md` | works in `.mdx` |
+|---|---|---|
+| Markdown | yes | yes |
+| raw HTML block or inline tag | yes | yes |
+| JSX component defined in the same file | no | yes |
+| `import` of another file | no | see below |
+| custom element from `elements.js` | yes | yes |
+
+Inline raw HTML in `.md` goes through `rehype-raw`, so `<kbd>`, `<span>`,
+`<details>` and friends stay as written and Markdown inside them still parses.
+Attributes keep their HTML spelling (`class`, not `className`).
+
+In `.mdx`, files are compiled and run through React, so the same tags work but
+must be valid JSX: `class` logs a React warning and is dropped — use
+`className`. `import` statements are compiled, but resolution is left to Node
+from the compiled `dist/` folder, so importing a sibling `.jsx` file does not
+work. Define components inline in the page, or use `elements.js`.
+
+## Callouts
+
+GitHub-style admonitions work in both `.md` and `.mdx`:
+
+```md
+> [!NOTE]
+> Body text.
+
+> [!TIP]
+> Also `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`.
+```
+
+The type is case-insensitive. Text after the marker becomes part of the body,
+not a custom title, and an unknown type such as `[!QUESTION]` stays a plain
+blockquote.
 
 ## Queries
 

@@ -137,12 +137,14 @@ export async function exportStatic(
 	);
 
 	const mermaid = options.mermaid ?? (await loadMermaid());
+	const elementsModule = await elementsDataUrl(options.docsDir);
 
 	const html = injectExport(indexHtml, {
 		css,
 		appJs,
 		mermaid,
 		logoDataUrl,
+		elementsModule,
 		data: toInlineJson({
 			site: exportSite,
 			startPage: site.startPage,
@@ -192,13 +194,37 @@ async function loadMermaid(): Promise<string> {
 	}
 }
 
+// elements.js registers custom elements for MDX pages on the server. An export
+// has no /docs-assets route, so the client imports the source as a data URL
+// instead (allowed from file://, unlike a relative module import).
+async function elementsDataUrl(docsDir: string): Promise<string> {
+	try {
+		const source = await fs.readFile(path.join(docsDir, "elements.js"), "utf8");
+		return `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
+	} catch {
+		return "";
+	}
+}
+
 function injectExport(
 	indexHtml: string,
-	parts: { css: string; appJs: string; mermaid: string; logoDataUrl: string; data: string },
+	parts: {
+		css: string;
+		appJs: string;
+		mermaid: string;
+		logoDataUrl: string;
+		elementsModule: string;
+		data: string;
+	},
 ): string {
 	// Replacement functions, not strings: CSS and JS contain "$" patterns that
 	// String.replace would otherwise expand.
 	return indexHtml
+		.replace("<body>", () =>
+			parts.elementsModule
+				? `<body data-elements="${parts.elementsModule}">`
+				: "<body>",
+		)
 		.replace(
 			'<link rel="stylesheet" href="/assets/styles.css" />',
 			() => `<style>\n${parts.css}\n</style>`,
