@@ -816,6 +816,12 @@
     @apply rounded-lg;
   }
 
+  /* A standalone image opens full size when clicked, so it has to look clickable:
+     the cursor is the only affordance left now that there is no button. */
+  img.media-zoom-target {
+    cursor: zoom-in;
+  }
+
   /* Body links stay quiet at rest and only underline on hover. */
   .doc-prose :where(p, li, td, blockquote) a {
     @apply font-medium no-underline;

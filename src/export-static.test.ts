@@ -380,7 +380,7 @@ customElements.define("red-card", RedCard);
 		}
 	});
 
-	it("switches the page width from compact to expanded", async () => {
+	it("switches the page width between compact and expanded", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nSome text to read.\n",
 			"guides/install.md": "# Install\n\nOther text.\n",
@@ -398,16 +398,19 @@ customElements.define("red-card", RedCard);
 				page
 					.locator(".doc-prose")
 					.evaluate((element) => element.getBoundingClientRect().width);
-			const compact = await proseWidth();
+
+			// The page starts expanded; compact brings the reading column back.
+			expect(await page.evaluate(() => document.documentElement.classList.contains("width-expanded"))).toBe(true);
+			const expanded = await proseWidth();
 
 			// The controls live in the settings menu, which starts closed.
 			await page.locator("#settings-trigger").click();
 			await page.waitForSelector("#settings-menu:not([hidden])");
-			await page.selectOption("#width-select", "expanded");
-			await page.waitForFunction(() =>
-				document.documentElement.classList.contains("width-expanded"),
+			await page.selectOption("#width-select", "compact");
+			await page.waitForFunction(
+				() => !document.documentElement.classList.contains("width-expanded"),
 			);
-			expect(await proseWidth()).toBeGreaterThan(compact);
+			expect(await proseWidth()).toBeLessThan(expanded);
 			// The toc keeps its place; it is what bounds the width.
 			expect(await page.locator(".app-toc").isVisible()).toBe(true);
 			expect(await page.locator(".app-sidebar").isVisible()).toBe(true);
@@ -417,7 +420,7 @@ customElements.define("red-card", RedCard);
 			await page.waitForSelector("#page-content h1");
 			await page.locator("#settings-trigger").click();
 			await page.waitForSelector("#settings-menu:not([hidden])");
-			expect(await page.locator("#width-select").inputValue()).toBe("expanded");
+			expect(await page.locator("#width-select").inputValue()).toBe("compact");
 		} finally {
 			await browser.close();
 		}

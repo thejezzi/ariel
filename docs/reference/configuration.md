@@ -70,7 +70,7 @@ The settings menu keeps its state per browser under these keys:
 | key | description |
 |---|---|
 | `docs-renderer-theme` | selected theme (`system`, `light`, `dark`, `dracula`, `tokyo-night`, `catppuccin`, `sublime`) |
-| `docs-renderer-width` | `compact` or `expanded` reading width; expanded hides the per-artifact Expand buttons |
+| `docs-renderer-width` | `expanded` (default) or `compact` reading width; expanded hides the per-artifact Expand buttons |
 | `docs-renderer-nav` | `open` or `collapsed`; the desktop nav rail vs. the full sidebar |
 | `docs-renderer-reload-mode` | `auto`, `manual` or `off`; only present with `--watcher` |
 | `docs-renderer-review-mode` | `on` or `off`; review is opt-in per browser |

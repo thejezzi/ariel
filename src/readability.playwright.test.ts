@@ -81,7 +81,7 @@ describe("readable documentation layout", () => {
 		}
 	});
 
-	it("gives a standalone image the same expand and fullscreen actions", async () => {
+	it("gives a standalone image an expand action and opens it on click", async () => {
 		await fs.mkdir(path.join(root, "media"), { recursive: true });
 		await fs.writeFile(
 			path.join(root, "README.md"),
@@ -103,14 +103,20 @@ describe("readable documentation layout", () => {
 			// Only the standalone image is promoted to a figure; the one inside a
 			// sentence keeps its line.
 			await expect(page.locator("#page-content .media-wrap").count()).resolves.toBe(1);
+			// The image opens itself, so there is no Fullscreen button beside it.
+			await expect(page.locator("#page-content .media-actions button", { hasText: "Fullscreen" }).count()).resolves.toBe(0);
 
+			// Back to compact: the default is expanded, where Expand has no room.
+			await page.locator("#settings-trigger").click();
+			await page.selectOption("#width-select", "compact");
+			await page.keyboard.press("Escape");
 			const prose = await page.locator(".doc-prose").boundingBox();
 			const expand = page.locator("#page-content .media-expand");
 			await expand.click();
 			const expanded = await page.locator("#page-content .media-wrap").boundingBox();
 			expect(expanded!.width).toBeGreaterThan(prose!.width);
 
-			await page.locator("#page-content .media-actions button", { hasText: "Fullscreen" }).click();
+			await page.locator("#page-content .media-wrap img").click();
 			await page.waitForSelector("#media-dialog[open]");
 			const dialog = await page.locator("#media-dialog").boundingBox();
 			expect(dialog).toEqual({ x: 0, y: 0, width: 1600, height: 1000 });

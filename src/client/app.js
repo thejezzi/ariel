@@ -893,7 +893,10 @@ function syncExpandControls() {
 
 function initWidth() {
 	const saved = localStorage.getItem(WIDTH_STORAGE_KEY);
-	const width = WIDTHS.includes(saved) ? saved : "compact";
+	// Expanded is the default: the reading column is capped by the prose max-width
+	// anyway, and most docs pages are read on wide screens where the extra room
+	// for tables and diagrams is what people want.
+	const width = WIDTHS.includes(saved) ? saved : "expanded";
 	applyWidth(width);
 
 	const select = document.getElementById("width-select");
@@ -1517,8 +1520,8 @@ function enhanceMermaidBlocks() {
 }
 
 // A paragraph that holds nothing but an image is a figure: it gets the same
-// Expand and Fullscreen actions as a table. An image inline with text stays a
-// word-sized inline element and keeps no controls.
+// Expand action as a table. An image inline with text stays a word-sized inline
+// element and keeps no controls.
 function enhanceImages() {
 	document.querySelectorAll("#page-content p > img").forEach((img) => {
 		const paragraph = img.closest("p");
@@ -1526,10 +1529,16 @@ function enhanceImages() {
 		if (paragraph.textContent.trim() !== "") return;
 
 		paragraph.classList.add("media-wrap");
-		addMediaActions(paragraph, {
-			source: img,
-			label: img.alt || "Image",
-			fullscreen: "zoom",
+		addMediaActions(paragraph, { source: img, label: img.alt || "Image" });
+
+		// Clicking the image itself opens it full size; a dedicated button would
+		// be one more control next to a target that is already obvious.
+		img.classList.add("media-zoom-target");
+		img.addEventListener("click", () => {
+			// In review mode a click on an image comments on it instead.
+			if (reviewState.enabled) return;
+			if (!window.getSelection()?.isCollapsed) return;
+			openMediaDialog(img, img.alt || "Image", "zoom").catch(console.error);
 		});
 	});
 }

@@ -252,10 +252,12 @@ describe("settings menu", () => {
 
 	it("changes the width and theme for real", async () => {
 		const page = await openPage();
-		const before = await box(page, ".doc-prose");
 		await openMenu(page);
+		// The page starts expanded; compact narrows the reading column.
+		await page.selectOption("#width-select", "compact");
+		const narrow = await box(page, ".doc-prose");
 		await page.selectOption("#width-select", "expanded");
-		expect((await box(page, ".doc-prose")).width).toBeGreaterThan(before.width);
+		expect((await box(page, ".doc-prose")).width).toBeGreaterThan(narrow.width);
 		await page.selectOption("#theme-select", "dracula");
 		expect(await page.evaluate(() => document.documentElement.classList.contains("theme-dracula"))).toBe(true);
 	});
@@ -268,6 +270,10 @@ describe("expanding a wide artifact", () => {
 		const page = await openPage({ route: "guides/table" });
 		// Stable selector: the label flips to Collapse once expanded.
 		const expand = page.locator(".media-expand");
+		await openMenu(page);
+		await page.selectOption("#width-select", "compact");
+		await page.keyboard.press("Escape");
+
 		await expect(expand.textContent()).resolves.toBe("Expand");
 		expect(await expand.isVisible()).toBe(true);
 

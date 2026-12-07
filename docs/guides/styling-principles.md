@@ -35,10 +35,12 @@ Sections step down from there: `h2` at 1.5rem, `h3` at 1.25rem.
 The reading column is capped at roughly 70 characters. Anything wider — tables,
 diagrams, standalone images — gets an **Expand** toggle that breaks out to the
 full main column, so the prose stays readable and the wide artifact still fits.
-Diagrams and images additionally open **Fullscreen**, where they can be zoomed
-and panned; a table opens there as a scrolling view with its header pinned.
+Diagrams open **Fullscreen**, where they can be zoomed and panned, and so does
+an image when you click it; a table opens there as a scrolling view with its
+header pinned.
 
-On the expanded page width the reading column is already gone, so there is
+The page itself starts **Expanded**; Compact in the settings brings the reading
+column back. On the expanded width the column is already gone, so there is
 nothing left to break out into and the **Expand** control is hidden.
 
 A long table also pins its header inside the page: once the header scrolls out
