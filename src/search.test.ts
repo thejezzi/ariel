@@ -12,6 +12,16 @@ afterEach(async () => {
 });
 
 describe('buildSearchDocuments', () => {
+  it('keeps inline code and code blocks searchable', async () => {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, 'README.md'), '# Home\n\nSee `otdsversion mismatch for X`.\n\n```sh\netcdctl get /shared/key\n```');
+    const site = await buildSiteData(root);
+    const page = await renderDocument(path.join(root, 'README.md'), 'README', root);
+    const [doc] = buildSearchDocuments(site, [page]);
+    expect(doc.bodyText).toContain('otdsversion mismatch for X');
+    expect(doc.bodyText).toContain('etcdctl get /shared/key');
+  });
+
   it('indexes title headings body text', async () => {
     await fs.mkdir(path.join(root, 'guides'), { recursive: true });
     await fs.writeFile(path.join(root, 'README.md'), '# Home\n\nWelcome root text.');

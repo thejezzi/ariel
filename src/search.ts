@@ -16,7 +16,9 @@ function flattenFiles(nodes: DocNode[]): DocNode[] {
 export function htmlToPlainText(html: string): string {
   return html
     .replace(/<pre class="mermaid"[\s\S]*?<\/pre>/g, ' ')
-    .replace(/<code[\s\S]*?<\/code>/g, ' ')
+    // Code stays searchable (error messages, commands). Tags inside it are dropped
+    // without a space so highlighted tokens do not split an identifier.
+    .replace(/<code[\s\S]*?<\/code>/g, (code) => ` ${code.replace(/<[^>]+>/g, '')} `)
     .replace(/<style[\s\S]*?<\/style>/g, ' ')
     .replace(/<script[\s\S]*?<\/script>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
