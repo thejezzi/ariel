@@ -16,7 +16,7 @@ Local documentation renderer for a simple `docs/` folder.
 - Static HTML export for offline reading (`docs-renderer render`)
 - Settings menu for review mode, live reload, page width and theme
 - Live updates behind `--watcher`: a save swaps the page in place, keeping your scroll position
-- GitHub-style admonitions such as `> [!NOTE]`
+- GitHub-style admonitions such as `> [!NOTE]`, with an icon per type
 - Broken internal link warnings with inline indicators
 - Custom logo via `ariel.config.json`
 - CLI starts a local webserver and opens the browser
@@ -205,8 +205,16 @@ Admonition example:
 
 ```md
 > [!NOTE]
-> This note renders as a styled callout.
+> This note renders as a styled callout with an icon.
+
+> [!QUESTION]
+> An unknown type keeps its own word as the label.
 ```
+
+`note`, `tip`, `important`, `warning` and `caution` (plus their spellings `info`
+and `danger`) show an icon and take the type's accent colour. Any other type
+renders as a custom callout with its word visible and a neutral colour. See the
+[configuration reference](docs/reference/configuration.md#callouts).
 
 Example `.order`:
 

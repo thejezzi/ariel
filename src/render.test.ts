@@ -92,7 +92,7 @@ describe('renderDocument', () => {
     expect(page.html).not.toContain('href="https://inside-code.example"');
   });
 
-  it('renders note admonitions', async () => {
+  it('renders note admonitions as an icon with a hidden label', async () => {
     await fs.mkdir(root, { recursive: true });
     const file = path.join(root, 'README.md');
     await fs.writeFile(file, '> [!NOTE]\n> Hello note\n');
@@ -100,8 +100,38 @@ describe('renderDocument', () => {
     const page = await renderDocument(file, 'README', root);
 
     expect(page.html).toContain('class="admonition admonition-note"');
-    expect(page.html).toContain('admonition-title">Note<');
+    // A recognised type shows its glyph; the word stays for screen readers.
+    expect(page.html).toContain('class="admonition-icon"><svg');
+    expect(page.html).toContain('class="admonition-label">Note<');
+    expect(page.html).not.toContain('admonition-custom');
     expect(page.html).toContain('Hello note');
+  });
+
+  it('keeps the word as the visible label for a custom callout type', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '> [!QUESTION] Why?\n> Because.\n');
+
+    const page = await renderDocument(file, 'README', root);
+
+    expect(page.html).toContain('class="admonition admonition-custom"');
+    expect(page.html).toContain('admonition-title">Question<');
+    expect(page.html).not.toContain('<svg');
+    expect(page.html).toContain('Why?');
+  });
+
+  it('maps the infos and danger aliases onto their known type', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'README.md');
+    await fs.writeFile(file, '> [!INFO]\n> a\n\n> [!DANGER]\n> b\n\n> [!WARNING]\n> c\n');
+
+    const page = await renderDocument(file, 'README', root);
+
+    expect(page.html).toContain('admonition-note');
+    // Danger shares the caution colour, so it cannot be told apart by accident.
+    expect(page.html).toContain('admonition-caution');
+    expect(page.html).toContain('admonition-warning');
+    expect(page.html).not.toContain('admonition-custom');
   });
 
   it('treats prose between horizontal rules as content, not frontmatter', async () => {

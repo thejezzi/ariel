@@ -10,7 +10,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
-import { remarkAdmonitions } from './admonitions.js';
+import { rehypeAdmonitions, remarkAdmonitions } from './admonitions.js';
 import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import rehypePrettyCode from 'rehype-pretty-code';
@@ -343,6 +343,9 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
     [rehypeAutolinkHeadings, { behavior: 'wrap' }],
     [rehypePrettyCode, prettyCodeOptions],
     unwrapMermaid,
+    // Before addSourceLines: the icon swap replaces title children, and the
+    // line anchors are attached to elements independently of that.
+    rehypeAdmonitions,
     [addSourceLines, mapLine],
   ];
 

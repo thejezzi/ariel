@@ -43,6 +43,11 @@ beforeAll(async () => {
 			(_, index) => `## Section ${index}\n\nText for section ${index}.\n`,
 		).join("\n")}`,
 	);
+	// Callouts: every recognised type plus a custom one, in one page.
+	await fs.writeFile(
+		path.join(root, "guides", "callouts.md"),
+		`# Callouts\n\n> [!NOTE]\n> A note.\n\n> [!WARNING]\n> A warning.\n\n> [!QUESTION]\n> A custom one.\n`,
+	);
 	server = await startServer({ docsDir: root, port: 0, watcher: true });
 	browser = await chromium.launch();
 });
@@ -279,6 +284,92 @@ describe("expanding a wide artifact", () => {
 		// Back to compact, the control returns.
 		await page.selectOption("#width-select", "compact");
 		expect(await expand.isVisible()).toBe(true);
+	});
+});
+
+describe("callouts", () => {
+	// Colour and shape are the feature here, so the assertions are measured:
+	// a themed box that turns unreadable in one palette is a real regression.
+	const minContrast = (page: Page) =>
+		page.evaluate(() => {
+			const parse = (css: string) => {
+				// color-mix() resolves to color(srgb r g b) with 0..1 channels.
+				const srgb = css.match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+				if (srgb) return srgb.slice(1, 4).map((value) => Math.round(Number(value) * 255));
+				const rgb = css.match(/rgba?\(([^)]+)\)/);
+				if (rgb) return rgb[1].split(/[\s,/]+/).slice(0, 3).map(Number).map(Math.round);
+				return [0, 0, 0];
+			};
+			const luminance = (rgb: number[]) => {
+				const channel = (value: number) => {
+					const scaled = value / 255;
+					return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+				};
+				return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+			};
+			const ratio = (a: string, b: string) => {
+				const [light, dark] = [luminance(parse(a)), luminance(parse(b))].sort((x, y) => y - x);
+				return (light + 0.05) / (dark + 0.05);
+			};
+
+			const pageBackground = getComputedStyle(document.body).backgroundColor;
+			const readings: number[] = [];
+			for (const callout of document.querySelectorAll(".admonition")) {
+				const style = getComputedStyle(callout);
+				const title = callout.querySelector(".admonition-title")!;
+				const body = callout.querySelector("p")!;
+				readings.push(ratio(style.borderTopColor, pageBackground));
+				readings.push(ratio(getComputedStyle(title).color, style.backgroundColor));
+				readings.push(ratio(getComputedStyle(body).color, style.backgroundColor));
+			}
+			return Math.min(...readings);
+		});
+
+	for (const theme of THEMES) {
+		it(`keeps every callout readable in ${theme}`, async () => {
+			const page = await openPage({ theme, route: "guides/callouts" });
+			// Border, title and body all sit at or above the 4.5:1 text threshold.
+			expect(await minContrast(page)).toBeGreaterThanOrEqual(4.5);
+		});
+	}
+
+	it("shows an icon instead of the word, and its background", async () => {
+		const page = await openPage({ theme: "light", route: "guides/callouts" });
+		const note = page.locator(".admonition-note").first();
+		// The type is carried by the glyph; the word is only the accessible name.
+		expect(await note.locator(".admonition-icon svg").count()).toBe(1);
+		// Visually hidden via clipping, so screen readers still announce it but
+		// it paints nothing. Playwright's isHidden() would not catch this.
+		const label = await note.locator(".admonition-label").evaluate((element) => {
+			const style = getComputedStyle(element);
+			return { width: element.getBoundingClientRect().width, clip: style.clipPath };
+		});
+		expect(label.width).toBeLessThanOrEqual(1);
+		expect(label.clip).toBe("inset(50%)");
+		expect(await note.locator(".admonition-label").textContent()).toBe("Note");
+
+		const background = await note.evaluate((element) => {
+			const style = getComputedStyle(element);
+			return { fill: style.backgroundColor, page: getComputedStyle(document.body).backgroundColor };
+		});
+		// A tint over the page surface, not a transparent box.
+		expect(background.fill).not.toBe(background.page);
+	});
+
+	it("keeps the word and takes a neutral colour for a custom type", async () => {
+		const page = await openPage({ theme: "light", route: "guides/callouts" });
+		const custom = page.locator(".admonition-custom").first();
+		expect(await custom.locator(".admonition-icon").count()).toBe(0);
+		expect(await custom.locator(".admonition-title").isVisible()).toBe(true);
+		expect((await custom.locator(".admonition-title").textContent())?.trim()).toBe("Question");
+
+		// The neutral accent differs from any recognised type's accent.
+		const distinct = await page.evaluate(() => {
+			const accent = (selector: string) =>
+				getComputedStyle(document.querySelector(selector)!).borderTopColor;
+			return accent(".admonition-custom") !== accent(".admonition-note");
+		});
+		expect(distinct).toBe(true);
 	});
 });
 

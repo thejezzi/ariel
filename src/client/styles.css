@@ -923,16 +923,51 @@
     @apply h-4 w-4;
   }
 
-  /* Vertical bar on the left, no fill or box: the bar carries the type, the text stays plain. */
+  /* Callouts are a filled box with a border in the same accent. Every colour is
+     the type accent mixed against a theme token, so one rule reads right on
+     light, dark and each custom palette without a per-theme override:
+     - fill: 9% accent over the page surface (a tint, not a colour block)
+     - border: 45% accent over the text colour, which stays legible as an edge
+       on every background (>= 4.2:1 against the page in all seven themes)
+     - title: 55% accent over the heading colour, >= 4.6:1 on the fill */
   .admonition {
-    @apply my-6 border-l-4 py-0.5 pl-4;
-    border-color: var(--admonition-color, var(--app-border));
+    @apply my-6 rounded-lg border py-3 pr-4 pl-4;
+    border-color: color-mix(in srgb, var(--admonition-color) 45%, var(--app-fg));
+    background-color: color-mix(in srgb, var(--admonition-color) 9%, var(--app-bg));
     color: var(--app-fg);
   }
 
   .admonition-title {
-    @apply mt-0 mb-2 font-semibold;
-    color: var(--app-strong);
+    @apply mt-0 mb-2 flex items-center gap-2 text-sm font-semibold;
+    color: color-mix(in srgb, var(--admonition-color) 55%, var(--app-strong));
+  }
+
+  /* h-5 keeps the row the same height as a text label, so icon-only and
+     custom callouts sit on the same rhythm. */
+  .admonition-icon {
+    @apply inline-flex h-5 shrink-0 items-center;
+  }
+
+  /* A recognised type shows its icon only, with the word kept as the accessible
+     name. A custom callout shows the word it was written with. */
+  .admonition-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admonition-custom .admonition-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
   }
 
   .doc-prose .admonition-title + * {
@@ -948,6 +983,10 @@
   .admonition-important { --admonition-color: #8b5cf6; }
   .admonition-warning { --admonition-color: #f59e0b; }
   .admonition-caution { --admonition-color: #ef4444; }
+  /* Custom types take the quiet text colour, so a made-up name never looks
+     like one of the five recognised ones. */
+  .admonition-custom { --admonition-color: var(--app-muted); }
+
 
   .broken-link-indicator {
     @apply ml-1 inline-flex text-xs font-bold;

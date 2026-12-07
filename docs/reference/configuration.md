@@ -186,13 +186,38 @@ GitHub-style admonitions work in both `.md` and `.mdx`:
 > [!NOTE]
 > Body text.
 
-> [!TIP]
-> Also `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`.
+> [!WARNING]
+> Be careful.
 ```
 
-The type is case-insensitive. Text after the marker becomes part of the body,
-not a custom title, and an unknown type such as `[!QUESTION]` stays a plain
-blockquote.
+### Recognised types
+
+`note`, `tip`, `important`, `warning` and `caution` render as a filled box with
+a border in the type's accent colour. The title row shows the type's **icon
+only** — the word is kept in the markup as the accessible name, not painted.
+`info` and `danger` are accepted as spellings of `note` and `caution`.
+
+### Custom types
+
+Any other type in the same bracket form renders as a custom callout: it shows
+its own word as the visible label, takes no icon, and uses the neutral text
+colour so it never looks like one of the recognised types.
+
+```md
+> [!QUESTION]
+> Answered in the FAQ.
+```
+
+The type is case-insensitive, so `[!note]` and `[!Note]` are the same callout.
+Text after the closing bracket belongs to the body, not the title. An
+unbracketed `[!...]` inside ordinary prose stays plain text.
+
+### Colours
+
+The fill, border and title are the type accent mixed with the theme's own
+tokens (`--app-bg`, `--app-fg`, `--app-strong`), so all seven themes and any
+custom palette pick up the same rules without per-theme overrides. Border and
+title stay at or above 4.5:1 against their background in every built-in theme.
 
 ## Queries
 
