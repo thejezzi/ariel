@@ -1482,6 +1482,10 @@ function setupMediaPanAndZoom(dialog, clone) {
 		setMediaZoom(clone, Math.min(4, Math.max(0.4, currentZoom * factor)));
 	};
 
+	// A drag that starts on the <img> would become the browser's native image drag
+	// and cancel the pointer events, so only the space beside the image panned.
+	body.ondragstart = (event) => event.preventDefault();
+
 	body.onpointerdown = (event) => {
 		if (event.button !== 0) return;
 		isDragging = true;

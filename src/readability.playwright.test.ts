@@ -130,6 +130,36 @@ describe("readable documentation layout", () => {
 		}
 	});
 
+	it("pans a maximized image when the drag starts on the image itself", async () => {
+		await fs.mkdir(path.join(root, "media"), { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Shots\n\n![Wide shot](media/wide.svg)\n");
+		await fs.writeFile(
+			path.join(root, "media", "wide.svg"),
+			'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#38bdf8"/></svg>',
+		);
+		const server = await startServer({ docsDir: root, port: 0 });
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.locator("#page-content .media-wrap img").click();
+			await page.waitForSelector("#media-dialog[open]");
+			const img = page.locator("#media-dialog img");
+			const before = await img.boundingBox();
+			// A native image drag would swallow these moves and the pan would stay 0.
+			await page.mouse.move(before!.x + before!.width / 2, before!.y + before!.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(before!.x + before!.width / 2 + 80, before!.y + before!.height / 2 + 40, { steps: 8 });
+			await page.mouse.up();
+			const after = await img.boundingBox();
+			expect(Math.round(after!.x - before!.x)).toBe(80);
+			expect(Math.round(after!.y - before!.y)).toBe(40);
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	});
+
 	it("pins a table header on scroll and opens the table fullscreen", async () => {
 		await fs.mkdir(root, { recursive: true });
 		const rows = Array.from(

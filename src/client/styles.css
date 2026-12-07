@@ -1108,6 +1108,7 @@
 
   .media-zoomed {
     @apply block select-none;
+    -webkit-user-drag: none;
     transform: translate(var(--media-pan-x, 0px), var(--media-pan-y, 0px)) scale(var(--media-zoom, 1));
     transform-origin: top center;
     will-change: transform;
