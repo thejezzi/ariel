@@ -165,7 +165,7 @@ describe("readable documentation layout", () => {
 		await fs.writeFile(path.join(root, "README.md"), "# Home\n\nstart\n");
 		await fs.writeFile(
 			path.join(root, "kontakte.md"),
-			'# Kontakte\n\n| Thema | Name |\n|---|---|\n| PM | <a id="max-muster"></a>Max Muster |\n',
+			`# Kontakte\n\n${Array.from({ length: 40 }, (_, i) => `Paragraph ${i}.\n`).join("\n")}\n| Thema | Name |\n|---|---|\n| PM | <a id="max-muster"></a>Max Muster |\n\n${Array.from({ length: 40 }, (_, i) => `Paragraph ${i}.\n`).join("\n")}`,
 		);
 		const server = await startServer({ docsDir: root, port: 0 });
 		const browser = await chromium.launch();
@@ -178,6 +178,8 @@ describe("readable documentation layout", () => {
 			expect(await flashed.textContent()).toBe("Max Muster");
 			const box = await flashed.boundingBox();
 			expect(box!.width).toBeGreaterThan(40);
+			// Not hidden behind the fixed header: fully inside the viewport.
+			expect(box!.y).toBeGreaterThan(0);
 		} finally {
 			await browser.close();
 			await server.close();

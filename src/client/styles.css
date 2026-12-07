@@ -280,6 +280,12 @@
     scroll-margin-top: 8rem;
   }
 
+  /* Anchors inside tables, lists and paragraphs (not only headings) must stop
+     below the fixed header too, or the target ends up hidden behind it. */
+  #page-content [id] {
+    scroll-margin-top: 6rem;
+  }
+
   /* Hover preview for cross-page links: page, anchor and the text behind it. */
   .link-preview {
     @apply fixed z-40 w-[22rem] max-w-[90vw] rounded-xl border p-3 text-left shadow-xl;
