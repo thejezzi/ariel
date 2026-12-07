@@ -2668,17 +2668,28 @@ function initReload() {
 	}
 	const select = document.getElementById("reload-mode-select");
 	const banner = document.getElementById("reload-banner");
+	// Every reload event bumps the counter. A click remembers the version it
+	// handled, so a change that lands mid-refresh keeps its own banner.
+	let pendingReloads = 0;
 	if (select) {
 		select.value = getReloadMode();
 		select.addEventListener("change", () => {
 			localStorage.setItem(RELOAD_MODE_STORAGE_KEY, select.value);
-			// Keep the banner as a manual reload button; only "off" clears it.
-			if (banner && select.value === "off") banner.hidden = true;
+			// Only manual mode uses the banner; the others apply changes on their
+			// own, so a banner left over from manual is stale.
+			if (banner && select.value !== "manual") banner.hidden = true;
 		});
 	}
-	document
-		.getElementById("reload-banner")
-		?.addEventListener("click", () => refreshInPlace().catch(console.error));
+	banner?.addEventListener("click", () => {
+		const handled = pendingReloads;
+		banner.hidden = true;
+		refreshInPlace()
+			.catch(console.error)
+			.finally(() => {
+				// A newer change arrived while this refresh ran: keep it visible.
+				if (banner && pendingReloads === handled) banner.hidden = true;
+			});
+	});
 
 	if (typeof EventSource === "undefined") return;
 	try {
@@ -2687,6 +2698,7 @@ function initReload() {
 			const mode = getReloadMode();
 			if (mode === "off") return;
 			if (mode === "manual") {
+				pendingReloads += 1;
 				if (banner) banner.hidden = false;
 				return;
 			}

@@ -120,7 +120,8 @@ With the flag there are three modes:
   position and the open menu stay as they are. New pages also land in the
   search index.
 - **On click** — changes show a "Docs changed — click to reload" banner instead;
-  clicking it applies the update the same way.
+  clicking it applies the update the same way and dismisses the banner. A change
+  that lands during that refresh gets its own banner.
 - **Off** — changes are ignored.
 
 The choice is stored in `localStorage` under `docs-renderer-reload-mode`.

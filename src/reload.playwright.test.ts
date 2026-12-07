@@ -92,4 +92,56 @@ describe("live reload", () => {
 			await server.close();
 		}
 	}, 20_000);
+
+	// In manual mode the banner is the only reload path, so a banner that stays
+	// after being used looks like the change was never applied.
+	it("hides the banner once it has been used, and shows it for the next change", async () => {
+		await writeDocs({ "README.md": "# Home\n\nFirst.\n" });
+		const server = await startServer({ docsDir: root, port: 0, watcher: true });
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext();
+			await context.addInitScript(() =>
+				localStorage.setItem("docs-renderer-reload-mode", "manual"),
+			);
+			const page = await context.newPage();
+			await page.goto(`http://127.0.0.1:${server.port}/README`);
+			await page.waitForSelector("#page-content h1");
+			// The watcher has to be listening before the file changes.
+			await page.waitForTimeout(500);
+
+			const bannerHidden = () =>
+				page.evaluate(() => document.getElementById("reload-banner")!.hidden);
+			await expect(bannerHidden()).resolves.toBe(true);
+
+			await fs.writeFile(path.join(root, "README.md"), "# Home\n\nSecond.\n");
+			await page.waitForFunction(
+				() => document.getElementById("reload-banner")!.hidden === false,
+			);
+
+			await page.click("#reload-banner");
+			await page.waitForFunction(() =>
+				document.getElementById("page-content")?.textContent?.includes("Second"),
+			);
+			await expect(bannerHidden()).resolves.toBe(true);
+
+			// The next change gets its own banner.
+			await fs.writeFile(path.join(root, "README.md"), "# Home\n\nThird.\n");
+			await page.waitForFunction(
+				() => document.getElementById("reload-banner")!.hidden === false,
+			);
+
+			// Switching away from manual drops a banner nobody will click.
+			await page.evaluate(() => {
+				const select = document.getElementById("reload-mode-select") as HTMLSelectElement;
+				select.value = "auto";
+				select.dispatchEvent(new Event("change"));
+			});
+			await expect(bannerHidden()).resolves.toBe(true);
+			await context.close();
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	}, 25_000);
 });
