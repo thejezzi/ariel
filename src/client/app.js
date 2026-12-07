@@ -713,7 +713,7 @@ function highlightSearchMatches(focusInitial = true) {
 	const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
 		acceptNode(node) {
 			if (!node.nodeValue?.trim()) return NodeFilter.FILTER_REJECT;
-			if (node.parentElement?.closest("script,style,code,pre,mark"))
+			if (node.parentElement?.closest("script,style,mark"))
 				return NodeFilter.FILTER_REJECT;
 			return NodeFilter.FILTER_ACCEPT;
 		},
