@@ -96,6 +96,10 @@ reload** row in Settings then offers Auto, On click and Off. Without the flag no
 files are watched and the row is gone. Watching a large tree costs file
 descriptors, so it stays opt-in.
 
+On click compares the change against the page you are reading: only a real
+difference in that page's rendered output shows the banner. A save on another
+page refreshes the search index silently, and switching pages applies it.
+
 ## Examples
 
 ```bash

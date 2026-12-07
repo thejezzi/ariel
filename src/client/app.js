@@ -6,6 +6,11 @@ const state = {
 	activeSearchQuery: "",
 	searchMatchIndex: 0,
 };
+// The html the server produced for the page on screen, before the client
+// annotates it. The reload check compares against this, not against state.page.
+let renderedPageHtml = null;
+// Invalidates an in-flight reload check when the reader moves to another page.
+let reloadCheckToken = 0;
 // A static export embeds every page in the HTML and has no server to ask, so
 // routes live in the hash and page data comes from this object.
 const staticData = window.__DOCS_DATA__ || null;
@@ -2461,6 +2466,9 @@ async function navigate(routePath, push = true) {
 	setNavigationOpen(false);
 	document.getElementById("comment-dialog")?.close();
 	hideSelectionToolbar();
+	// A reload check that was running for the previous page must not report on
+	// this one.
+	reloadCheckToken += 1;
 	const [rawRoutePath, hash = ""] = routePath.split("#");
 	const cleanRoutePath = rawRoutePath.replace(/^\/+/, "").replace(/\/+$/, "");
 	if (cleanRoutePath === "__review") {
@@ -2475,8 +2483,17 @@ async function navigate(routePath, push = true) {
 	if (response && !response.ok) throw new Error("Failed to load page");
 	const data = response ? await response.json() : getStaticPage(cleanRoutePath);
 	const resolvedRoutePath = data.resolvedRoutePath || cleanRoutePath;
+	const previousRoute = state.page?.routePath;
 	state.site = data.site;
 	state.page = data.page;
+	// Baseline for the "did this page really change?" check behind the manual
+	// reload banner. Kept separately: state.page is later replaced by the
+	// link-annotated render, which would never match a fresh one.
+	renderedPageHtml = data.page.html;
+	// A reload notice belongs to the page it was raised for. Opening another
+	// page is itself the update, so the notice goes away with it.
+	const staleBanner = document.getElementById("reload-banner");
+	if (staleBanner && previousRoute !== resolvedRoutePath) staleBanner.hidden = true;
 	document.title = `${data.page.title} · Docs`;
 	reviewState.lastRoute = resolvedRoutePath;
 	setTrustedHtml(document.getElementById("page-content"), data.page.html);
@@ -2660,13 +2677,32 @@ async function refreshInPlace() {
 	}
 	// A live update must not move the reader, even when the page grew.
 	window.scrollTo(0, top);
-	// The index changed too, otherwise search keeps matching the old text.
+	refreshSearchIndex();
+}
+
+// The index changes with every page, so it is refreshed even when the open page
+// itself did not change.
+function refreshSearchIndex() {
 	fetch("/api/search-index")
 		.then((response) => response.json())
 		.then((docs) => {
 			state.searchDocs = docs;
 		})
 		.catch(console.error);
+}
+
+// The banner claims "this page is out of date", so that has to be true. A save
+// elsewhere — another page, a stylesheet, an image — would otherwise raise a
+// notice whose click changes nothing on screen.
+async function pageOnScreenChanged() {
+	const routePath = state.page?.routePath;
+	if (!routePath) return false;
+	const response = await fetch("/api/page/" + routePath);
+	// The open page is gone; only a reload can show that.
+	if (response.status === 404) return true;
+	if (!response.ok) return false;
+	const data = await response.json();
+	return Boolean(data?.page) && data.page.html !== renderedPageHtml;
 }
 
 function initReload() {
@@ -2707,10 +2743,24 @@ function initReload() {
 			const mode = getReloadMode();
 			if (mode === "off") return;
 			if (mode === "manual") {
-				pendingReloads += 1;
-				if (banner) banner.hidden = false;
+				// Only the open page decides whether the banner is worth showing.
+				const check = ++reloadCheckToken;
+				pageOnScreenChanged()
+					.then((changed) => {
+						// The reader switched pages meanwhile; that page knows better.
+						if (check !== reloadCheckToken) return;
+						if (!changed) {
+							refreshSearchIndex();
+							return;
+						}
+						pendingReloads += 1;
+						if (banner) banner.hidden = false;
+					})
+					.catch(console.error);
 				return;
 			}
+			// Auto mode applies the change whether or not it touches this page, so
+			// a stale index or a stale sidebar comes along too.
 			refreshInPlace().catch(console.error);
 		});
 		source.onerror = () => {

@@ -144,4 +144,64 @@ describe("live reload", () => {
 			await server.close();
 		}
 	}, 25_000);
+
+	// The banner is a claim about the open page. A save anywhere in the folder
+	// used to raise it, so a click on it changed nothing and the notice was
+	// noise rather than information.
+	it("stays quiet when the change is on another page", async () => {
+		await writeDocs({
+			"README.md": "# Home\n\nStart.\n",
+			"guide.md": "# Guide\n\nFirst version.\n",
+			"other.md": "# Other\n\nUntouched.\n",
+		});
+		const server = await startServer({ docsDir: root, port: 0, watcher: true });
+		const browser = await chromium.launch();
+		try {
+			const context = await browser.newContext();
+			await context.addInitScript(() =>
+				localStorage.setItem("docs-renderer-reload-mode", "manual"),
+			);
+			const page = await context.newPage();
+			await page.goto(`http://127.0.0.1:${server.port}/guide`);
+			await page.waitForSelector("#page-content h1");
+			await page.waitForTimeout(500);
+
+			const bannerHidden = () =>
+				page.evaluate(() => document.getElementById("reload-banner")!.hidden);
+			expect(await bannerHidden()).toBe(true);
+
+			// Somewhere else in the docs folder: nothing to announce here.
+			await fs.writeFile(path.join(root, "other.md"), "# Other\n\nEdited elsewhere.\n");
+			// A page change reaches the client asynchronously; wait for the watcher
+			// round trip rather than assuming it already arrived.
+			await page.waitForTimeout(1500);
+			expect(await bannerHidden()).toBe(true);
+
+			// ...but the search index still follows, so the edit is findable.
+			await page.keyboard.press("/");
+			await page.waitForSelector("#search-overlay:not([hidden])");
+			await page.fill("#search-input", "Edited elsewhere");
+			await page.waitForSelector(".search-result-snippet");
+			await page.keyboard.press("Escape");
+
+			// A change to the open page still raises it.
+			await fs.writeFile(path.join(root, "guide.md"), "# Guide\n\nSecond version.\n");
+			await page.waitForFunction(
+				() => document.getElementById("reload-banner")!.hidden === false,
+			);
+
+			// Navigating away is itself the update, so the banner goes with it.
+			await page.locator('#sidebar-tree a[href="/other"]').click();
+			await page.waitForSelector("#page-content h1");
+			await page.waitForTimeout(600);
+			expect(await bannerHidden()).toBe(true);
+			expect(
+				(await page.locator("#page-content").textContent())?.replace(/\s+/g, " "),
+			).toContain("Edited elsewhere");
+			await context.close();
+		} finally {
+			await browser.close();
+			await server.close();
+		}
+	}, 25_000);
 });

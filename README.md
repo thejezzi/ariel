@@ -119,9 +119,11 @@ With the flag there are three modes:
 - **Auto** — a changed file swaps the page in place: no page load, so the scroll
   position and the open menu stay as they are. New pages also land in the
   search index.
-- **On click** — changes show a "Docs changed — click to reload" banner instead;
-  clicking it applies the update the same way and dismisses the banner. A change
-  that lands during that refresh gets its own banner.
+- **On click** — a change to the page you are reading shows a "Docs changed —
+  click to reload" banner; clicking it applies the update and dismisses the
+  banner. A change that lands during that refresh gets its own banner. Edits to
+  other pages raise nothing here, and opening another page applies them, so the
+  banner only ever appears when it would actually change what you see.
 - **Off** — changes are ignored.
 
 The choice is stored in `localStorage` under `docs-renderer-reload-mode`.
