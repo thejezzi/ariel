@@ -42,6 +42,29 @@ describe("multi-word search", () => {
 		expect(marks).toEqual(["otdsversion", "mismatch"]);
 	});
 
+	it("finds compact input and highlights the window it matched", async () => {
+		const page = await (await browser.newContext({ offline: true })).newPage();
+		await page.goto(`file://${outputFile}`);
+		await page.waitForSelector("#page-content h1");
+		await page.keyboard.press("/");
+		await page.fill("#search-input", "otdsmismatch");
+		await page.waitForSelector(".search-result");
+		expect(await page.textContent(".search-result-path")).toBe("/check");
+		await page.click(".search-result");
+		await page.waitForSelector("mark.search-highlight-body");
+		const marks = await page.$$eval("mark.search-highlight-body", (m) => m.map((x) => x.textContent));
+		expect(marks).toEqual(["otdsversion mismatch"]);
+	});
+
+	it("does not match scattered characters", async () => {
+		const page = await (await browser.newContext({ offline: true })).newPage();
+		await page.goto(`file://${outputFile}`);
+		await page.waitForSelector("#page-content h1");
+		await page.keyboard.press("/");
+		await page.fill("#search-input", "otdsbanana");
+		await page.waitForSelector(".search-empty");
+	});
+
 	it("shows no result when one word is missing", async () => {
 		const page = await (await browser.newContext({ offline: true })).newPage();
 		await page.goto(`file://${outputFile}`);

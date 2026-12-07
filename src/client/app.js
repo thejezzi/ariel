@@ -463,6 +463,51 @@ function multiWordTerms(doc, query) {
 	return terms;
 }
 
+// Compact or abbreviated input ("otdsmismatch" for "otdsversion mismatch"): the
+// query characters in order, but as at most three runs and inside a short
+// window, so a match reads like the query instead of being scattered over the
+// page. Returns the shortest such window as text, or null.
+function findWindow(text, query) {
+	const q = query.toLowerCase().replace(/\s+/g, "");
+	if (q.length < 4) return null;
+	const lower = text.toLowerCase();
+	const maxSpan = q.length * 3;
+	let best = null;
+	for (let start = lower.indexOf(q[0]); start !== -1; start = lower.indexOf(q[0], start + 1)) {
+		if (start > 0 && /[\p{L}\p{N}]/u.test(lower[start - 1])) continue;
+		let cursor = start + 1;
+		let runs = 1;
+		let ok = true;
+		for (let i = 1; i < q.length; i++) {
+			const found = lower.indexOf(q[i], cursor);
+			if (found === -1) return best;
+			if (found - start >= maxSpan) {
+				ok = false;
+				break;
+			}
+			if (found !== cursor && ++runs > 3) {
+				ok = false;
+				break;
+			}
+			cursor = found + 1;
+		}
+		if (ok && (!best || cursor - start < best.span))
+			best = { span: cursor - start, text: text.slice(start, cursor), length: q.length };
+	}
+	return best;
+}
+
+function windowScore(doc, query) {
+	const match = findWindow([doc.title, ...doc.headings, doc.bodyText].join(" "), query);
+	// Stays below 1, the weakest score of every other fuzzy tier.
+	return match ? 0.1 + 0.8 * (match.length / match.span) : 0;
+}
+
+function windowTerms(doc, query) {
+	const match = findWindow([doc.title, ...doc.headings, doc.bodyText].join(" "), query);
+	return match ? [match.text] : null;
+}
+
 function highlightText(text, query, terms = null) {
 	if (!query) return escapeHtml(text);
 	if (terms) {
@@ -568,11 +613,12 @@ function scoreSearchDoc(doc, query) {
 			headingAbbreviation,
 			subsequenceScore(heading, query, 8),
 		);
-	return Math.max(
+	const abbreviation = Math.max(
 		subsequenceScore(doc.title, query, 9),
 		subsequenceScore(doc.routePath, query, 5),
 		headingAbbreviation,
 	);
+	return abbreviation || windowScore(doc, query);
 }
 
 function findSearchTarget(doc, query) {
@@ -670,7 +716,12 @@ function runSearch(query) {
 		results
 		.map(({ doc, score }) => {
 			const targetRoute = findSearchTarget(doc, q);
-			const terms = score < 10 ? multiWordTerms(doc, q) : null;
+			const terms =
+				score < 1
+					? windowTerms(doc, q)
+					: score < 10
+						? multiWordTerms(doc, q)
+						: null;
 			const resultQuery = terms
 				? terms.join("\n")
 				: score < 10
@@ -772,7 +823,7 @@ function highlightSearchMatches(focusInitial = true) {
 		.split("\n")
 		.filter(Boolean)
 		.sort((a, b) => b.length - a.length)
-		.map(escapeRegExp)
+		.map((term) => escapeRegExp(term).replace(/\s+/g, "\\s+"))
 		.join("|");
 	const matcher = new RegExp(escapedQuery, "ig");
 	const textNodes = [];
