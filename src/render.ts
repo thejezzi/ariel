@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import matter from 'gray-matter';
-import { compile, run } from '@mdx-js/mdx';
+import { compile, run, type CompileOptions } from '@mdx-js/mdx';
+import type { PluggableList } from 'unified';
+import * as esbuild from 'esbuild';
 import * as jsxRuntime from 'react/jsx-runtime';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -126,6 +129,143 @@ const prettyCodeOptions = {
   keepBackground: false,
 };
 
+// Pages may import sibling components (`import Badge from "./components/Badge.jsx"`).
+// MDX emits those as `await import(...)` against baseUrl, which points at the
+// compiled `dist/` folder and therefore resolves to `dist/components/Badge.jsx`:
+// the import always failed, on the server as well as in an export. Bundling the
+// compiled program with esbuild resolves the specifiers against the page's real
+// folder and inlines the component, so an export stays one self-contained file.
+//
+// react is left external on purpose: the page has to share the very instance
+// that renderToStaticMarkup uses, and that is the one in the package's own
+// node_modules.
+const RENDER_EXTERNALS = [
+  'react',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+  'react-dom',
+  'react-dom/server',
+];
+
+const pageRequire = createRequire(import.meta.url);
+const renderModules: Record<string, unknown> = {
+  react: React,
+  'react/jsx-runtime': jsxRuntime,
+  'react/jsx-dev-runtime': jsxRuntime,
+  'react-dom': pageRequire('react-dom'),
+  'react-dom/server': pageRequire('react-dom/server'),
+};
+
+const ESBUILD_LOADERS: Record<string, esbuild.Loader> = {
+  '.jsx': 'jsx',
+  '.js': 'jsx',
+  '.ts': 'ts',
+  '.tsx': 'tsx',
+  '.mdx': 'jsx',
+};
+
+// Assets a component imports (`import icon from "./icon.svg"`) have to become
+// data URLs: the export is one file, and the docs server serves /docs-assets,
+// not the component folder. Everything here is small by nature; a large binary
+// would inflate the HTML, which is the price of a single-file export.
+const ASSET_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+};
+
+// A component may `import "./style.css"`. esbuild cannot emit that into a
+// string bundle, and in a server render a link tag would point at a file the
+// docs server does not serve. The text is collected per build and returned to
+// the caller, which puts it where the page needs it (inline in an export).
+async function bundleProgram(
+  program: string,
+  filePath: string,
+): Promise<{ code: string; css: string }> {
+  const styles: string[] = [];
+  const assetFilters = Object.keys(ASSET_MIME).map((ext) => ({
+    filter: new RegExp(`${ext.replace('.', '\\.')}$`),
+  }));
+  const localAssets: esbuild.Plugin = {
+    name: 'local-assets',
+    setup(build) {
+      build.onLoad({ filter: /\.css$/ }, async (args) => {
+        styles.push(await fs.readFile(args.path, 'utf8'));
+        return { contents: '', loader: 'js' };
+      });
+      // One rule per extension: esbuild's `onLoad` filter is a single regex and
+      // a combined alternation with the dot prefix is easy to get wrong.
+      for (const { filter } of assetFilters) {
+        build.onLoad({ filter }, async (args) => {
+          const mime = ASSET_MIME[path.extname(args.path).toLowerCase()];
+          const data = await fs.readFile(args.path);
+          return {
+            contents: `export default "data:${mime};base64,${data.toString('base64')}"`,
+            loader: 'js',
+          };
+        });
+      }
+    },
+  };
+
+  const built = await esbuild.build({
+    stdin: {
+      contents: program,
+      resolveDir: path.dirname(filePath),
+      sourcefile: filePath,
+      loader: 'jsx',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    jsx: 'automatic',
+    external: RENDER_EXTERNALS,
+    loader: ESBUILD_LOADERS,
+    plugins: [localAssets],
+    logLevel: 'silent',
+  });
+  return { code: built.outputFiles[0].text, css: styles.join('\n') };
+}
+
+function evaluateBundle(code: string): Record<string, unknown> {
+  const moduleRef: { exports: Record<string, unknown> } = { exports: {} };
+  new Function('require', 'module', 'exports', code)(
+    (id: string) => {
+      if (!(id in renderModules)) throw new Error(`Cannot import "${id}"`);
+      return renderModules[id];
+    },
+    moduleRef,
+    moduleRef.exports,
+  );
+  return moduleRef.exports;
+}
+
+// Without a local import the function body runs straight through mdx's own
+// `run`; only a page that pulls in a sibling file pays for the esbuild pass.
+// Two shapes count as local: `import … from "./x"` (also `export … from`) and a
+// bare side-effect import `import "./style.css"`, which has no `from` at all.
+const LOCAL_IMPORT_RE = /^\s*(?:(?:import|export)\b[^;]*?from\s*|import\s*)['"]\.\.?\//m;
+
+async function runBundled(program: string, filePath: string) {
+  const { code, css } = await bundleProgram(program, filePath);
+  const exports = evaluateBundle(code);
+  return { Content: exports.default as React.ComponentType, css };
+}
+
+
 function rewriteDocLinks(html: string, routePath: string): string {
   return html.replace(/href="([^"]+)"/g, (match, href: string) => {
     const normalized = normalizeDocHref(href, routePath);
@@ -194,28 +334,53 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
 
   const isMdx = extension === '.mdx';
 
-  const compiled = await compile(preparedContent, {
-    outputFormat: 'function-body',
+  // Two compiles, one of them unused: `function-body` is what `run` needs and
+  // what every page without local imports keeps using, `program` keeps real
+  // ESM import statements so esbuild can follow them. Compiling twice costs
+  // about a millisecond; only the import case ever pays for esbuild.
+  const baseRehypePlugins: PluggableList = [
+    rehypeSlug,
+    [rehypeAutolinkHeadings, { behavior: 'wrap' }],
+    [rehypePrettyCode, prettyCodeOptions],
+    unwrapMermaid,
+    [addSourceLines, mapLine],
+  ];
+
+  const compileOptions: CompileOptions = {
     development: false,
     format: isMdx ? 'mdx' : 'md',
     remarkPlugins: [remarkGfm, remarkMermaid, remarkAdmonitions],
-    rehypePlugins: [
-      ...isMdx ? [] : [rehypeRaw],
-      rehypeSlug,
-      [rehypeAutolinkHeadings, { behavior: 'wrap' }],
-      [rehypePrettyCode, prettyCodeOptions],
-      unwrapMermaid,
-      [addSourceLines, mapLine],
-    ],
-  });
+    // rehype-raw is only needed for .md: .mdx already arrives as JSX.
+    rehypePlugins: isMdx
+      ? baseRehypePlugins
+      : [rehypeRaw, ...baseRehypePlugins],
+  };
 
-  const runtime = await run(compiled, {
-    ...jsxRuntime,
-    baseUrl: import.meta.url,
-  });
+  let Content: React.ComponentType;
+  let componentCss = '';
+  if (isMdx && LOCAL_IMPORT_RE.test(preparedContent)) {
+    const bundled = await runBundled(
+      String(await compile(preparedContent, { ...compileOptions, outputFormat: 'program' })),
+      filePath,
+    );
+    Content = bundled.Content;
+    componentCss = bundled.css;
+  } else {
+    const runtime = await run(
+      await compile(preparedContent, { ...compileOptions, outputFormat: 'function-body' }),
+      { ...jsxRuntime, baseUrl: import.meta.url },
+    );
+    Content = runtime.default;
+  }
 
-  const Content = runtime.default;
   const html = stripImagePreloads(rewriteAssetSources(rewriteDocLinks(renderToStaticMarkup(React.createElement(Content)), routePath), routePath));
+  // A component's own stylesheet rides along inside the page markup: the client
+  // replaces the article body on navigation, so the style appears and disappears
+  // with the page, in a server render and in a static export alike.
+  const pageHtml = componentCss
+    ? `${html}\n<style data-component-css>${componentCss}</style>`
+    : html;
+
   const title = typeof data.title === 'string' ? data.title : titleFromName(path.basename(filePath));
   // "next: false" (or a blank value) drops that button; any string is a route,
   // resolved relative to the current page like a doc link.
@@ -231,7 +396,7 @@ export async function renderDocument(filePath: string, routePath: string, _docsD
     title,
     routePath,
     sourcePath: filePath,
-    html,
+    html: pageHtml,
     tableOfContents: extractTableOfContents(html),
     anchorIds: extractAnchorIds(html),
     nav: nav.previous === undefined && nav.next === undefined ? undefined : nav,

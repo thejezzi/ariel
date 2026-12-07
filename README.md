@@ -4,7 +4,7 @@ Local documentation renderer for a simple `docs/` folder.
 
 ## Features
 
-- Markdown and MDX support
+- Markdown and MDX support, including components imported from sibling files
 - Mermaid diagrams and images, with expand and fullscreen (pan and zoom)
 - Tables with expand, a fullscreen view and a header that pins while you scroll
 - Syntax highlighting with a copy button per code block
@@ -288,11 +288,15 @@ Only localhost browsers may use it. Run with `playwright` installed if a service
   the service host from that browser's profile. Chrome, Edge and Brave are started through
   Playwright; Safari and Chromium forks without a channel fall back to Chrome.
 - If the docs folder contains `elements.js`, ariel loads it from `/docs-assets/elements.js`.
-  Use it to register custom elements for MDX pages. A static export carries the file
-  as a data URL, so custom elements upgrade there too.
+  Use it to register custom elements for MDX pages. A static export bundles the file with
+  its imports and carries it as a data URL, so custom elements upgrade there too.
 - Raw HTML works in `.md` (via `rehype-raw`, Markdown inside it still parses) and in
-  `.mdx` as JSX — use `className`, not `class`. `import` of a sibling `.jsx` file does
-  not resolve: define components inline, or use `elements.js`.
+  `.mdx` as JSX — use `className`, not `class`.
+- An `.mdx` page can import a component next to it (`import Card from "./components/Card.jsx"`),
+  including `.tsx`/`.ts` and nested imports. The graph is bundled into the page, so the
+  static export stays one file. A `.css` import lands as a `<style>` in that page, an
+  imported image becomes a data URL. Component state is not kept: pages render once to
+  static markup, so interactivity belongs in `elements.js`.
 
 ## Logo (optional)
 

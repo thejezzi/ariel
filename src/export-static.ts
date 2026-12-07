@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import * as esbuild from "esbuild";
 import { getClientDir } from "./client-assets.js";
 import { DEFAULT_LOGO_PATH, resolveCustomLogo } from "./config.js";
 import { annotateBrokenLinks } from "./links.js";
@@ -197,13 +198,40 @@ async function loadMermaid(): Promise<string> {
 // elements.js registers custom elements for MDX pages on the server. An export
 // has no /docs-assets route, so the client imports the source as a data URL
 // instead (allowed from file://, unlike a relative module import).
+//
+// The file itself may import siblings (`import "./red-warn.js"`), which a data
+// URL cannot resolve — its base is the data URL, not the docs folder. So the
+// module graph is bundled first; every import ends up inside the one string.
 async function elementsDataUrl(docsDir: string): Promise<string> {
+	const entry = path.join(docsDir, "elements.js");
 	try {
-		const source = await fs.readFile(path.join(docsDir, "elements.js"), "utf8");
-		return `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
+		await fs.access(entry);
 	} catch {
 		return "";
 	}
+	let code: string;
+	try {
+		const built = await esbuild.build({
+			entryPoints: [entry],
+			bundle: true,
+			write: false,
+			format: "esm",
+			platform: "browser",
+			target: "es2020",
+			logLevel: "silent",
+		});
+		code = built.outputFiles[0].text;
+	} catch (error) {
+		// A broken elements.js must not fail the whole export; the fallback
+		// source still runs anything that needs no resolution.
+		console.warn(
+			`elements.js could not be bundled (${
+				error instanceof Error ? error.message.split("\n")[0] : String(error)
+			}); importing it unbundled.`,
+		);
+		code = await fs.readFile(entry, "utf8");
+	}
+	return `data:text/javascript;base64,${Buffer.from(code).toString("base64")}`;
 }
 
 function injectExport(

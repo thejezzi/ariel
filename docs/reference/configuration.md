@@ -124,10 +124,10 @@ When a target page or anchor is missing, Ariel renders an inline warning indicat
 
 If the docs folder contains `elements.js`, the page loads it from
 `/docs-assets/elements.js` and can register custom elements for MDX pages. A
-static export carries the same file as a data URL, so custom elements upgrade
-there too. The file is plain browser JavaScript — relative imports inside it
-resolve against `/docs-assets/`, and in an export they resolve against nothing,
-so keep it self-contained.
+static export bundles the file first — including its own imports — and carries
+the result as a data URL, so custom elements upgrade there too. Elements that
+`fetch()` a data file at runtime still need that file to be reachable, which a
+single-file export cannot provide.
 
 ## MDX and inline HTML
 
@@ -136,7 +136,8 @@ so keep it self-contained.
 | Markdown | yes | yes |
 | raw HTML block or inline tag | yes | yes |
 | JSX component defined in the same file | no | yes |
-| `import` of another file | no | see below |
+| `import` of a sibling file | no | yes |
+| `import` of an asset (`.svg`, `.css`, …) | no | yes |
 | custom element from `elements.js` | yes | yes |
 
 Inline raw HTML in `.md` goes through `rehype-raw`, so `<kbd>`, `<span>`,
@@ -145,9 +146,37 @@ Attributes keep their HTML spelling (`class`, not `className`).
 
 In `.mdx`, files are compiled and run through React, so the same tags work but
 must be valid JSX: `class` logs a React warning and is dropped — use
-`className`. `import` statements are compiled, but resolution is left to Node
-from the compiled `dist/` folder, so importing a sibling `.jsx` file does not
-work. Define components inline in the page, or use `elements.js`.
+`className`.
+
+### Importing components
+
+An `.mdx` page may import a component that sits next to it:
+
+```mdx
+import Card from "./components/Card.jsx"
+
+# Page
+
+<Card title="From a file">Body with **markdown** inside.</Card>
+```
+
+`.jsx`, `.tsx`, `.ts`, `.js` and `.mdx` are supported, including nested imports
+between them. The import graph is bundled with the page, so nothing is fetched
+at runtime and a static export stays a single file. Markdown inside the
+component still renders as markup.
+
+A `.css` import is inlined as a `<style>` element in that page, so it applies
+where the component is used and disappears when the reader navigates away. An
+imported image or font becomes a data URL.
+
+Imports resolve against the page's own folder, not the docs root. A bare import
+such as `import { useState } from "react"` resolves from the installed packages;
+anything else is looked up on disk. A missing file fails the render with a
+message naming the specifier.
+
+Component state does not survive the export: pages are rendered to static
+markup once, so a counter renders its initial value and its click handler never
+runs. Anything interactive belongs in `elements.js`, which runs in the browser.
 
 ## Callouts
 

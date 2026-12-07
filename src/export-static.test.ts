@@ -95,6 +95,30 @@ describe("static export", () => {
 		}
 	});
 
+	it("bundles elements.js so sibling imports survive the export", async () => {
+		// The real-world shape: elements.js only re-exports element modules.
+		// A data URL cannot resolve "./x.js", so the graph has to be bundled.
+		await writeDocs({
+			"README.md": "# Home\n\n<hello-badge name=\"bundled\">fallback</hello-badge>\n",
+			"elements.js": 'import "./elements/hello-badge.js";\n',
+			"elements/hello-badge.js":
+				'class HelloBadge extends HTMLElement { connectedCallback() { this.textContent = `upgraded ${this.getAttribute("name")}`; } }\ncustomElements.define("hello-badge", HelloBadge);\n',
+		});
+
+		const { outputFile } = await exportDocs();
+
+		const browser = await chromium.launch();
+		try {
+			const page = await browser.newPage();
+			await page.goto(`file://${outputFile}`);
+			await page.waitForFunction(
+				() => document.querySelector("hello-badge")?.textContent === "upgraded bundled",
+			);
+		} finally {
+			await browser.close();
+		}
+	});
+
 	it("renders and navigates offline in a browser", async () => {
 		await writeDocs({
 			"README.md": "# Home\n\nGo to [the guide](guides/install.md).\n",
@@ -432,4 +456,40 @@ describe("static export", () => {
 			await browser.close();
 		}
 	});
+
+  // The point of the export is one file that works offline, so a component a
+  // page imports has to be compiled into it — nothing may be fetched later.
+  it("inlines a component a page imports, so the export stays self-contained", async () => {
+    await writeDocs({
+      "README.md": "# Home\n\n[Detail](detail.mdx)\n",
+      "components/Badge.jsx":
+        'export default function Badge({ children }) { return <span className="badge">[{children}]</span>; }\n',
+      "detail.mdx":
+        'import Badge from "./components/Badge.jsx"\n\n# Detail\n\n<Badge>from a file</Badge>\n',
+    });
+
+    const { html, outputFile } = await exportDocs();
+    // Already rendered: the text is in the file, the import is not. The markup
+    // itself sits JSON-escaped in __DOCS_DATA__, so the browser check below
+    // asserts the element; here the source specifier must be gone.
+    expect(html).toContain("from a file");
+    expect(html).not.toContain("components/Badge.jsx");
+
+    const browser = await chromium.launch();
+    try {
+      // offline: any remaining fetch would fail loudly instead of passing.
+      const context = await browser.newContext({ offline: true });
+      const page = await context.newPage();
+      await page.goto(`file://${outputFile}`);
+      await page.waitForSelector("#page-content h1");
+      await page.evaluate(() => {
+        location.hash = "#/detail";
+      });
+      await page.waitForSelector("#page-content .badge");
+      expect(await page.locator("#page-content .badge").textContent()).toBe("[from a file]");
+      await context.close();
+    } finally {
+      await browser.close();
+    }
+  });
 });

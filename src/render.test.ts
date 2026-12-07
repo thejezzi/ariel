@@ -171,4 +171,109 @@ describe('renderDocument', () => {
 
     expect(page.nav).toBeUndefined();
   });
+
+  // A page may import a sibling component. MDX alone resolves that against the
+  // compiled dist/ folder, so it only works when the import is bundled against
+  // the page's own directory.
+  it('inlines a sibling component imported by an mdx page', async () => {
+    await fs.mkdir(path.join(root, 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'components', 'Badge.jsx'),
+      'export default function Badge({ children }) { return <span className="badge">[{children}]</span>; }\n',
+    );
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(file, 'import Badge from "./components/Badge.jsx"\n\n# Page\n\n<Badge>inside</Badge>\n');
+
+    const page = await renderDocument(file, 'page');
+
+    expect(page.html).toContain('<span class="badge">[inside]</span>');
+    // The import must not survive as a runtime request: the export is offline.
+    expect(page.html).not.toContain('./components/Badge.jsx');
+  });
+
+  it('bundles nested imports and typescript components, keeping markdown inside them', async () => {
+    await fs.mkdir(path.join(root, 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'components', 'Card.jsx'),
+      'import Pill from "./Pill.jsx";\nexport default function Card({ children }) { return <div className="card"><Pill /><div className="body">{children}</div></div>; }\n',
+    );
+    await fs.writeFile(
+      path.join(root, 'components', 'Pill.jsx'),
+      'export default function Pill() { return <span className="pill">pill</span>; }\n',
+    );
+    await fs.writeFile(path.join(root, 'components', 'shout.ts'), 'export const shout = (s: string): string => s.toUpperCase();\n');
+    await fs.writeFile(
+      path.join(root, 'components', 'Label.tsx'),
+      'import { shout } from "./shout.ts";\nexport default function Label({ text }: { text: string }) { return <em className="label">{shout(text)}</em>; }\n',
+    );
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(
+      file,
+      'import Card from "./components/Card.jsx"\nimport Label from "./components/Label.tsx"\n\n<Card>Body with **markdown**.</Card>\n\n<Label text="tsx too" />\n',
+    );
+
+    const page = await renderDocument(file, 'page');
+
+    expect(page.html).toContain('<span class="pill">pill</span>');
+    expect(page.html).toContain('<strong>markdown</strong>');
+    expect(page.html).toContain('<em class="label">TSX TOO</em>');
+  });
+
+  it('carries a stylesheet imported by a component into the page', async () => {
+    await fs.mkdir(path.join(root, 'components'), { recursive: true });
+    await fs.writeFile(path.join(root, 'components', 'style.css'), '.box{color:red}\n');
+    await fs.writeFile(
+      path.join(root, 'components', 'Box.jsx'),
+      'import "./style.css";\nexport default function Box() { return <div className="box">boxed</div>; }\n',
+    );
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(file, 'import Box from "./components/Box.jsx"\n\n<Box />\n');
+
+    const page = await renderDocument(file, 'page');
+
+    expect(page.html).toContain('<div class="box">boxed</div>');
+    expect(page.html).toContain('.box{color:red}');
+  });
+
+  it('names the file when a component import cannot be resolved', async () => {
+    await fs.mkdir(root, { recursive: true });
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(file, 'import Missing from "./nope.jsx"\n\n<Missing />\n');
+
+    await expect(renderDocument(file, 'page')).rejects.toThrow(/nope\.jsx/);
+  });
+
+  // A side-effect import has no `from`, so it is easy to miss when deciding
+  // whether a page needs bundling at all.
+  it('carries a stylesheet imported for its side effect', async () => {
+    await fs.mkdir(path.join(root, 'components'), { recursive: true });
+    await fs.writeFile(path.join(root, 'components', 'side.css'), '.side{color:blue}\n');
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(file, 'import "./components/side.css"\n\n<div className="side">x</div>\n');
+
+    const page = await renderDocument(file, 'page');
+
+    expect(page.html).toContain('.side{color:blue}');
+  });
+
+  // An asset a component imports has to travel as a data URL: the export is one
+  // file and the docs server does not serve the component folder.
+  it('inlines an asset a component imports', async () => {
+    await fs.mkdir(path.join(root, 'components'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'components', 'dot.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>\n',
+    );
+    await fs.writeFile(
+      path.join(root, 'components', 'Dot.jsx'),
+      'import dot from "./dot.svg";\nexport default function Dot() { return <img className="dot" src={dot} alt="" />; }\n',
+    );
+    const file = path.join(root, 'page.mdx');
+    await fs.writeFile(file, 'import Dot from "./components/Dot.jsx"\n\n<Dot />\n');
+
+    const page = await renderDocument(file, 'page');
+
+    expect(page.html).toContain('src="data:image/svg+xml;base64,');
+    expect(page.html).not.toContain('./dot.svg');
+  });
 });
