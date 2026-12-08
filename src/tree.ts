@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseOrderFile, sortNames } from "./order.js";
@@ -29,6 +30,36 @@ async function readDirectoryEntries(dir: string): Promise<DirEntryInfo[]> {
 		}));
 }
 
+function checkGitIgnoredPaths(rootDir: string, paths: string[]): Promise<Set<string>> {
+	if (paths.length === 0) return Promise.resolve(new Set());
+
+	return new Promise((resolve, reject) => {
+		const child = spawn("git", ["check-ignore", "-z", "--stdin"], {
+			cwd: rootDir,
+		});
+		let stdout = "";
+		let stderr = "";
+		child.stdout.setEncoding("utf8");
+		child.stderr.setEncoding("utf8");
+		child.stdout.on("data", (chunk: string) => {
+			stdout += chunk;
+		});
+		child.stderr.on("data", (chunk: string) => {
+			stderr += chunk;
+		});
+		child.on("error", reject);
+		child.on("close", (code) => {
+			if (code !== 0 && code !== 1) {
+				reject(new Error(stderr.trim() || `git check-ignore exited with ${code}`));
+				return;
+			}
+			resolve(new Set(stdout.split("\0").filter(Boolean)));
+		});
+		child.stdin.on("error", reject);
+		child.stdin.end(`${paths.join("\0")}\0`);
+	});
+}
+
 async function readOrder(dir: string): Promise<string[]> {
 	try {
 		return parseOrderFile(await fs.readFile(path.join(dir, ".order"), "utf8"));
@@ -52,20 +83,32 @@ async function buildNodes(
 	rootDir: string,
 	currentDir: string,
 	excluded: (relativePath: string) => boolean,
+	respectGitIgnore: boolean,
 ): Promise<DocNode[]> {
 	const entries = sortNames(
 		await readDirectoryEntries(currentDir),
 		await readOrder(currentDir),
 	);
+	const relativePaths = entries.map((entry) =>
+		toPosixPath(path.relative(rootDir, entry.absolutePath)),
+	);
+	const gitIgnored = respectGitIgnore
+		? await checkGitIgnoredPaths(rootDir, relativePaths)
+		: new Set<string>();
 	const nodes: DocNode[] = [];
 
-	for (const entry of entries) {
-		const relativePath = toPosixPath(path.relative(rootDir, entry.absolutePath));
+	for (const [index, entry] of entries.entries()) {
+		const relativePath = relativePaths[index];
 		// Skip excluded directories before walking them, so a large excluded
 		// folder costs nothing.
-		if (excluded(relativePath)) continue;
+		if (excluded(relativePath) || gitIgnored.has(relativePath)) continue;
 		if (entry.isDirectory) {
-			const children = await buildNodes(rootDir, entry.absolutePath, excluded);
+			const children = await buildNodes(
+				rootDir,
+				entry.absolutePath,
+				excluded,
+				respectGitIgnore,
+			);
 			if (children.length === 0) continue;
 			nodes.push({
 				kind: "directory",
@@ -118,6 +161,7 @@ export interface BuildSiteDataOptions {
 	singleFile?: string;
 	// Docs-relative globs or names to leave out, e.g. "drafts" or "**/*.tmp.md".
 	exclude?: string[];
+	respectGitIgnore?: boolean;
 }
 
 export async function buildSiteData(
@@ -134,6 +178,12 @@ export async function buildSiteData(
 			resolvedDocsDir,
 			options.singleFile,
 		);
+		if (options.respectGitIgnore) {
+			const ignored = await checkGitIgnoredPaths(resolvedDocsDir, [fileNode.fullPath]);
+			if (ignored.has(fileNode.fullPath)) {
+				throw new Error(`File is ignored by Git: ${fileNode.fullPath}`);
+			}
+		}
 		return {
 			docsDir: resolvedDocsDir,
 			startPage: fileNode.routePath,
@@ -145,6 +195,7 @@ export async function buildSiteData(
 		resolvedDocsDir,
 		resolvedDocsDir,
 		createExcludeMatcher(options.exclude),
+		options.respectGitIgnore ?? false,
 	);
 	const files = flattenFiles(tree);
 	if (files.length === 0)

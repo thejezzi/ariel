@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,9 +20,15 @@ async function writeDocs(files: Record<string, string>) {
 }
 
 // Keeps the suite offline: no Mermaid download during export.
-async function exportDocs(exclude?: string[]) {
+async function exportDocs(exclude?: string[], respectGitIgnore = false) {
 	const outputFile = path.join(root, "out", "docs.html");
-	const result = await exportStatic({ docsDir: root, outputFile, mermaid: "", exclude });
+	const result = await exportStatic({
+		docsDir: root,
+		outputFile,
+		mermaid: "",
+		exclude,
+		respectGitIgnore,
+	});
 	return { ...result, html: await fs.readFile(outputFile, "utf8") };
 }
 
@@ -243,6 +250,33 @@ customElements.define("red-card", RedCard);
 		expect(pages).toBe(1);
 		expect(html).toContain("Visible body.");
 		expect(html).not.toContain("Secret drafting notes.");
+	});
+
+	it("respects Git ignore rules and configured excludes when requested", async () => {
+		await writeDocs({
+			"README.md": "# Home\n",
+			"ignored.md": "# Repo ignored\n",
+			"drafts/wip.md": "# Ignored folder\n",
+			"global.md": "# Config ignored\n",
+			".gitignore": "ignored.md\ndrafts/\n",
+			"global-ignore": "global.md\n",
+		});
+		execFileSync("git", ["init", "-q"], { cwd: root });
+		execFileSync(
+			"git",
+			["config", "core.excludesFile", path.join(root, "global-ignore")],
+			{ cwd: root },
+		);
+
+		const unfiltered = await exportDocs();
+		expect(unfiltered.pages).toBe(4);
+
+		const filtered = await exportDocs(undefined, true);
+		expect(filtered.pages).toBe(1);
+		expect(filtered.html).toContain("Home");
+		expect(filtered.html).not.toContain("Repo ignored");
+		expect(filtered.html).not.toContain("Ignored folder");
+		expect(filtered.html).not.toContain("Config ignored");
 	});
 
 	it("highlights the first search match and shows the match navigator", async () => {

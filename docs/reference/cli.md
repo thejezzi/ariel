@@ -76,6 +76,9 @@ The Mermaid build is downloaded once and cached under
 `~/.cache/docs-renderer` (`$XDG_CACHE_HOME` is honoured). Without a network the
 diagrams fall back to showing their source.
 
+Pass `-g` or `--git` from a Git working tree to omit Git-ignored pages. This
+uses `.gitignore` files and configured excludes, such as `core.excludesFile`.
+
 ## Excluding pages
 
 `--exclude` skips files and folders for both the server and the export:

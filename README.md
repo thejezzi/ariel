@@ -154,12 +154,15 @@ Write the whole site to a single HTML file you can keep and open offline:
 node dist/cli.js render my-docs.html
 node dist/cli.js render my-docs.html my/project/with/docs
 node dist/cli.js render my-docs.html docs/guides/install.md   # single file
+node dist/cli.js render my-docs.html --git                 # respect Git ignore rules
 ```
 
 The file is self-contained: CSS, the app, every page, the search index, local
 images and the logo are inlined, so there is no `assets/` folder and nothing to
-download. Navigation uses `#/route` links, and the Mermaid build is inlined on
-first export (cached under `~/.cache/docs-renderer`) so diagrams also work
+download. Pass `-g` or `--git` from a Git working tree to omit Git-ignored
+pages, including rules from configured excludes such as `core.excludesFile`.
+Navigation uses `#/route` links. The Mermaid build is inlined on first export
+(cached under `~/.cache/docs-renderer`) so diagrams also work
 without a network. Opening the file directly works; review mode, live reload
 and the "Processing links…" step are not part of an export.
 

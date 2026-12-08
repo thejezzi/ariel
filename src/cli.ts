@@ -36,13 +36,19 @@ async function runApp(targetPath: string, options: RunOptions) {
   if (options.open) await open(url);
 }
 
-async function runExport(outputPath: string, targetPath: string, exclude: string[]) {
+async function runExport(
+  outputPath: string,
+  targetPath: string,
+  exclude: string[],
+  respectGitIgnore: boolean,
+) {
   const invocationDir = getInvocationDir();
   const target = await resolveDocsTarget(path.resolve(invocationDir, targetPath));
   const result = await exportStatic({
     docsDir: target.docsDir,
     singleFile: target.singleFile,
     exclude,
+    respectGitIgnore,
     outputFile: path.resolve(invocationDir, outputPath),
   });
   console.log(
@@ -78,8 +84,14 @@ program
   .description('Write the whole docs site to one self-contained HTML file for offline reading')
   .argument('<output>', 'path of the .html file to write')
   .argument('[path]', 'docs directory, project folder containing ./docs, or a single .md/.mdx file', '.')
-  .action(async (outputPath: string, targetPath: string) => {
-    await runExport(outputPath, targetPath, program.opts().exclude as string[]);
+  .option('-g, --git', 'respect Git ignore rules and configured excludes')
+  .action(async (outputPath: string, targetPath: string, options: { git?: boolean }) => {
+    await runExport(
+      outputPath,
+      targetPath,
+      program.opts().exclude as string[],
+      options.git ?? false,
+    );
   });
 
 program.parseAsync(process.argv).catch((error) => {

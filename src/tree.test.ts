@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -50,6 +51,17 @@ describe('buildSiteData', () => {
     expect(site.tree[0].kind).toBe('file');
     expect(site.tree[0].routePath).toBe('guides/install');
     expect(site.tree[0].filePath).toBe(path.join(root, 'guides', 'install.md'));
+  });
+
+  it('rejects a Git-ignored single file when Git ignores are enabled', async () => {
+    await fs.mkdir(root, { recursive: true });
+    await fs.writeFile(path.join(root, '.gitignore'), 'ignored.md\n');
+    await fs.writeFile(path.join(root, 'ignored.md'), '# Ignored');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+
+    await expect(
+      buildSiteData(root, { singleFile: 'ignored.md', respectGitIgnore: true }),
+    ).rejects.toThrow(/File is ignored by Git/);
   });
 
   it('errors out when the single file is missing', async () => {
