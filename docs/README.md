@@ -10,20 +10,19 @@ you are reading right now is its own documentation.
 ## Quick start
 
 ```bash
-npm install
-npm run build
-node dist/cli.js ./docs
+go install github.com/thejezzi/ariel/cmd/ariel@latest
+ariel ./docs
 ```
 
 Ariel serves the folder on [http://localhost:3232](http://localhost:3232) and
 opens the browser. Point it at a different folder or a single file instead:
 
 ```bash
-node dist/cli.js my/project/with/docs
-node dist/cli.js docs/guides/getting-started.mdx
+ariel my/project/with/docs
+ariel docs/guides/getting-started.mdx
 ```
 
-A bare `node dist/cli.js` looks for `docs/` in the current folder, but only when
+A bare `ariel` looks for `docs/` in the current folder, but only when
 the folder itself holds no Markdown — a root `README.md` (as in this repo) wins
 and the folder is served as-is.
 

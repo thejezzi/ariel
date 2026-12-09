@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	client "github.com/thejezzi/ariel/client"
+	client "github.com/thejezzi/ariel/internal/client"
 )
 
 const mermaidURL = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"

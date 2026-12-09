@@ -6,10 +6,10 @@ The default executable is Go:
 
 ```bash
 make go
-bin/ariel-go docs
+bin/ariel docs
 ```
 
-The `client/` directory contains generated browser assets used by `go:embed`.
+The `internal/client/` directory contains generated browser assets used by `go:embed`.
 Do not edit those files directly. Update them with `npm run build` whenever the
 browser client changes and commit the result. The same files are copied to
 `dist/` for the npm package.
@@ -17,7 +17,7 @@ browser client changes and commit the result. The same files are copied to
 ## Tests
 
 ```bash
-go test ./go/...
+go test ./...
 npm test
 npm run parity
 ```
@@ -39,12 +39,12 @@ The `release` workflow runs on `main` and performs these steps:
 4. Publish version `v<major.minor.patch>` with all binaries and checksums.
 
 The npx launcher downloads these assets and verifies the checksum before it
-runs a binary. `ARIEL_GO_RELEASE_BASE_URL` can point at a test release.
-`ARIEL_GO_BINARY` bypasses the download during local development.
+runs a binary. `ARIEL_RELEASE_BASE_URL` can point at a test release.
+`ARIEL_BINARY` bypasses the download during local development.
 
 ## Go module installs
 
-`go install github.com/thejezzi/ariel/go/cmd/ariel-go@v1.0.0` installs `ariel-go`. The generated
-`client/` assets must be committed for this to work. Markdown does not require
+`go install github.com/thejezzi/ariel/cmd/ariel@v1.1.0` installs `ariel`. The generated
+The `internal/client/` assets must be committed for this to work. Markdown does not require
 Node. MDX, elements bundling, queries and browser login use `dist/go-bridge.mjs`
 from the npm package, either through npx or a global npm installation.

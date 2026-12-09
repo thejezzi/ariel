@@ -16,8 +16,8 @@ export async function runCLI(args = process.argv.slice(2), options = {}) {
   const binary = options.binary || (await resolveBinary(options));
   const env = {
     ...process.env,
-    ARIEL_GO_BRIDGE:
-      process.env.ARIEL_GO_BRIDGE || path.join(packageRoot, "dist", "go-bridge.mjs"),
+    ARIEL_BRIDGE:
+      process.env.ARIEL_BRIDGE || path.join(packageRoot, "dist", "go-bridge.mjs"),
   };
   return await new Promise((resolve, reject) => {
     const child = spawn(binary, args, { stdio: "inherit", env });
@@ -33,8 +33,8 @@ export async function runCLI(args = process.argv.slice(2), options = {}) {
 }
 
 export async function resolveBinary(options = {}) {
-  if (options.binary || process.env.ARIEL_GO_BINARY) {
-    return options.binary || process.env.ARIEL_GO_BINARY;
+  if (options.binary || process.env.ARIEL_BINARY) {
+    return options.binary || process.env.ARIEL_BINARY;
   }
   const version = options.version || packageJSON.version;
   const platform = options.platform || process.platform;
@@ -75,11 +75,11 @@ export function assetName(platform, arch) {
   if (!["x64", "arm64"].includes(arch)) {
     throw new Error(`Unsupported architecture: ${arch}`);
   }
-  return `ariel-go-${platform}-${arch}${platform === "win32" ? ".exe" : ""}`;
+  return `ariel-${platform}-${arch}${platform === "win32" ? ".exe" : ""}`;
 }
 
 function defaultReleaseBase(version) {
-  const configured = process.env.ARIEL_GO_RELEASE_BASE_URL;
+  const configured = process.env.ARIEL_RELEASE_BASE_URL;
   if (configured) return configured.replace(/\/$/, "");
   const match = packageJSON.repository?.url.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/);
   if (!match) throw new Error("Cannot determine the GitHub repository for Go releases");

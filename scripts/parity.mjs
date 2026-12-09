@@ -9,7 +9,7 @@ import { htmlToPlainText } from "../dist/search.js";
 const exec = promisify(execFile);
 const root = process.cwd();
 const nodeCLI = path.join(root, "dist", "cli.js");
-const goCLI = path.join(root, "bin", "ariel-go");
+const goCLI = path.join(root, "bin", "ariel");
 const fixtureRoot = await mkdtemp(path.join(tmpdir(), "ariel-parity-"));
 const cacheHome = path.join(fixtureRoot, "cache");
 await mkdir(path.join(cacheHome, "docs-renderer"), { recursive: true });

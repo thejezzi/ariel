@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/thejezzi/ariel/go/docs"
+	"github.com/thejezzi/ariel/internal/docs"
 	"github.com/urfave/cli/v3"
 )
 
 func runExport(_ context.Context, command *cli.Command) error {
 	if command.NArg() < 1 || command.NArg() > 2 {
-		return fmt.Errorf("usage: ariel-go render [options] <output> [path]")
+		return fmt.Errorf("usage: ariel render [options] <output> [path]")
 	}
 	outputPath := invocationPath(command.Args().First())
 	targetPath := "."

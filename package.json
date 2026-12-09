@@ -1,20 +1,21 @@
 {
   "name": "docs-renderer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Local documentation renderer for Markdown and MDX docs folders",
   "type": "module",
   "bin": {
+    "ariel": "npm/docs-renderer.mjs",
     "docs-renderer": "npm/docs-renderer.mjs"
   },
   "scripts": {
-    "dev": "make go && ARIEL_GO_BINARY=bin/ariel-go node npm/docs-renderer.mjs .",
+    "dev": "make go && ARIEL_BINARY=bin/ariel node npm/docs-renderer.mjs .",
     "build:client:css": "tailwindcss -i ./src/client/styles.css -o ./dist/client/styles.css --minify",
     "build": "npm run clean && tsc -p tsconfig.json && mkdir -p dist/client && npm run build:client:css && node scripts/build-client.mjs",
     "prepare": "npm run build",
     "clean": "rm -rf dist coverage .tmp-test-docs .tmp-test-docs-resolve",
     "pretest": "npm run build",
     "test": "vitest run && npm run test:launcher",
-    "parity": "npm run build && go build -o bin/ariel-go ./go/cmd/ariel-go && node scripts/parity.mjs",
+    "parity": "npm run build && go build -o bin/ariel ./cmd/ariel && node scripts/parity.mjs",
     "start": "node npm/docs-renderer.mjs .",
     "mcp:playwright": "playwright-mcp --headless --port 8931 --browser chrome --caps vision --output-mode stdout",
     "test:launcher": "node --test npm/launcher-test.mjs"
@@ -62,7 +63,6 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "tailwindcss": "^4.3.1",
-    "tsx": "^4.20.3",
     "typescript": "^5.8.3",
     "vitest": "^3.2.4"
   },

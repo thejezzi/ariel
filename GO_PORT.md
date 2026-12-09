@@ -7,12 +7,12 @@ statische Export verwenden denselben Go-Kern. Das vorhandene Frontend bleibt
 unverändert und wird in das Binary eingebettet. Die TypeScript-Version bleibt
 als Referenz und für Paritätstests erhalten.
 
-Das Binary heißt `ariel-go`. Es unterstützt die gleichen Aufrufe wie die
+Das Binary heißt `ariel`. Es unterstützt die gleichen Aufrufe wie die
 Node-Version:
 
 ```bash
-ariel-go [path]
-ariel-go render <output> [path]
+ariel [path]
+ariel render <output> [path]
 ```
 
 ## Entscheidungen
@@ -35,27 +35,28 @@ ariel-go render <output> [path]
 
 ```text
 go.mod
-go/cmd/ariel-go/              CLI, Serverstart und Exportkommando
-go/docs/types.go           SiteData, PageData, DocNode
-go/docs/tree.go            Dateibaum und .order
-go/docs/git.go             Git-Ignore-Filter
-go/docs/bridge.go          Persistenter Node-Hilfsprozess
+cmd/ariel/                 CLI, Serverstart und Exportkommando
+internal/docs/types.go           SiteData, PageData, DocNode
+internal/docs/tree.go            Dateibaum und .order
+internal/docs/git.go             Git-Ignore-Filter
+internal/docs/bridge.go          Persistenter Node-Hilfsprozess
 scripts/go-bridge.mjs      MDX, Elements, Queries und Login
-go/docs/frontmatter.go     YAML und Quellzeilenabbildung
-go/docs/markdown.go        goldmark, chroma und Überschriften
-go/docs/html.go            HTML-Nachbearbeitung, Links, Assets und TOC
-go/docs/admonitions.go     GitHub-Admonitions
-go/docs/search.go          Suchdokumente
-go/docs/server.go          HTTP-API und statische Assets
-go/docs/export_static.go   Einzeldatei-Export und Mermaid-Cache
-client/                    Eingebetteter, gebauter Client und Logo
+internal/docs/frontmatter.go     YAML und Quellzeilenabbildung
+internal/docs/markdown.go        goldmark, chroma und Überschriften
+internal/docs/html.go            HTML-Nachbearbeitung, Links, Assets und TOC
+internal/docs/admonitions.go     GitHub-Admonitions
+internal/docs/search.go          Suchdokumente
+internal/docs/server.go          HTTP-API und statische Assets
+internal/docs/export_static.go   Einzeldatei-Export und Mermaid-Cache
+internal/client/           Eingebetteter, gebauter Client und Logo
 npm/docs-renderer.mjs      npx-Launcher mit Release-Download
 .github/workflows/         GitVersion, Tests und Release-Binaries
 ```
 
 Der Client wird mit `npm run build` gebaut. Die Ergebnisse liegen in `dist/` und
-im versionierten `client/`-Verzeichnis. `go:embed` verwendet Letzteres, damit
-`go install` ohne npm-Build kompilieren kann. `make go` baut das Binary direkt.
+im versionierten `internal/client/`-Verzeichnis. `go:embed` verwendet Letzteres,
+damit `go install` ohne npm-Build kompilieren kann. `make go` baut das Binary
+direkt.
 
 ## HTTP-API
 
@@ -151,8 +152,8 @@ Die Prüfung enthält mindestens diese Fixtures:
 
 ## Verifikation
 
-- `go test ./go/...`
-- `go build -o bin/ariel-go ./go/cmd/ariel-go`
+- `go test ./...`
+- `go build -o bin/ariel ./cmd/ariel`
 - `npm run parity`
 - Server gegen das vorhandene `docs/`-Verzeichnis
 - Export und anschließender Aufruf über `file://`
@@ -171,4 +172,4 @@ nicht mehr der Standard.
 
 Für die JavaScript-Funktionen bleibt Node eine Laufzeitabhängigkeit. Die
 Brücke sucht `dist/go-bridge.mjs` im Repository, in der globalen npm-Installation
-oder verwendet den expliziten Pfad aus `ARIEL_GO_BRIDGE`.
+oder verwendet den expliziten Pfad aus `ARIEL_BRIDGE`.

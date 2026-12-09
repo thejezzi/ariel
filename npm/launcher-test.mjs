@@ -13,7 +13,7 @@ function releaseFetch(calls) {
   return async (url) => {
     calls.push(url);
     if (url.endsWith(".sha256")) {
-      return new Response(`${checksum}  ariel-go-linux-x64\n`);
+      return new Response(`${checksum}  ariel-linux-x64\n`);
     }
     return new Response(binary);
   };
@@ -35,7 +35,7 @@ test("downloads, verifies and caches a platform binary", async () => {
   assert.equal(first, second);
   assert.equal(calls.length, 2);
   assert.equal(await readFile(first, "utf8"), "test-go-binary");
-  assert.match(calls[0], /ariel-go-linux-x64(?:\.sha256)?$/);
+  assert.match(calls[0], /ariel-linux-x64(?:\.sha256)?$/);
 });
 
 test("rejects a checksum mismatch", async () => {
@@ -55,14 +55,14 @@ test("rejects a checksum mismatch", async () => {
 
 test("uses an explicit binary and supplies the packaged bridge", async () => {
   const code = await runCLI(
-    ["-e", "if (!process.env.ARIEL_GO_BRIDGE) process.exit(2)"],
+    ["-e", "if (!process.env.ARIEL_BRIDGE) process.exit(2)"],
     { binary: process.execPath },
   );
   assert.equal(code, 0);
 });
 
 test("maps release asset names", () => {
-  assert.equal(assetName("darwin", "arm64"), "ariel-go-darwin-arm64");
-  assert.equal(assetName("win32", "x64"), "ariel-go-win32-x64.exe");
+  assert.equal(assetName("darwin", "arm64"), "ariel-darwin-arm64");
+  assert.equal(assetName("win32", "x64"), "ariel-win32-x64.exe");
   assert.throws(() => assetName("freebsd", "x64"), /Unsupported platform/);
 });

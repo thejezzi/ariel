@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	client "github.com/thejezzi/ariel/client"
+	client "github.com/thejezzi/ariel/internal/client"
 )
 
 // ServerOptions configures the documentation HTTP server.

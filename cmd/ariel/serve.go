@@ -9,13 +9,13 @@ import (
 	"os/exec"
 	"runtime"
 
-	"github.com/thejezzi/ariel/go/docs"
+	"github.com/thejezzi/ariel/internal/docs"
 	"github.com/urfave/cli/v3"
 )
 
 func runServer(_ context.Context, command *cli.Command) error {
 	if command.NArg() > 1 {
-		return fmt.Errorf("usage: ariel-go [options] [path]")
+		return fmt.Errorf("usage: ariel [options] [path]")
 	}
 	targetPath := command.Args().First()
 	if targetPath == "" {

@@ -37,7 +37,7 @@ func main() {
 
 func run(args []string, stdout io.Writer) error {
 	command := &cli.Command{
-		Name:                      "ariel-go",
+		Name:                      "ariel",
 		Usage:                     "Serve a local markdown/mdx documentation folder",
 		ArgsUsage:                 "[path]",
 		Version:                   version,
@@ -55,7 +55,7 @@ func run(args []string, stdout io.Writer) error {
 			Action:                    runExport,
 		}},
 	}
-	return command.Run(context.Background(), append([]string{"ariel-go"}, args...))
+	return command.Run(context.Background(), append([]string{"ariel"}, args...))
 }
 
 func serverFlags() []cli.Flag {

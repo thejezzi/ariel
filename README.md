@@ -23,7 +23,7 @@ Local documentation renderer for a simple `docs/` folder.
 
 ## Install
 
-Run version 1.0.0 directly with npx. The launcher downloads the matching Go
+Run version 1.1.0 directly with npx. The launcher downloads the matching Go
 release for your platform and verifies its SHA-256 checksum:
 
 ```bash
@@ -33,10 +33,10 @@ npx --yes github:[REDACTED]/ariel
 Install the same command with Go:
 
 ```bash
-go install github.com/thejezzi/ariel/go/cmd/ariel-go@v1.0.0
+go install github.com/thejezzi/ariel/cmd/ariel@v1.1.0
 ```
 
-For a source checkout, `make go` builds `bin/ariel-go` without requiring an
+For a source checkout, `make go` builds `bin/ariel` without requiring an
 npm build. The generated client assets are already included.
 
 Markdown works without Node. MDX, `elements.js`, queries and browser login use
@@ -44,7 +44,7 @@ the packaged Node bridge. npx configures it automatically. For `go install`,
 install it globally when you need those features:
 
 ```bash
-npm install -g github:[REDACTED]/ariel#v1.0.0
+npm install -g github:[REDACTED]/ariel#v1.1.0
 ```
 
 ## Use
@@ -52,14 +52,14 @@ npm install -g github:[REDACTED]/ariel#v1.0.0
 If your current folder contains `./docs` and no Markdown of its own, just run:
 
 ```bash
-ariel-go
+ariel
 ```
 
 A folder that has documentation at its root is served as-is instead, so point
 the CLI at the subfolder explicitly:
 
 ```bash
-ariel-go ./docs
+ariel ./docs
 ```
 
 You can also point it at either:
@@ -71,10 +71,10 @@ You can also point it at either:
 Examples:
 
 ```bash
-ariel-go .
-ariel-go my/docs/folder
-ariel-go my/project/with/docs
-ariel-go docs/guides/install.md   # single-file mode
+ariel .
+ariel my/docs/folder
+ariel my/project/with/docs
+ariel docs/guides/install.md   # single-file mode
 ```
 
 In single-file mode the nearest `docs/` ancestor is used as the docs directory,
@@ -91,8 +91,8 @@ with a clear error.
 to the docs folder. Repeat it for several patterns:
 
 ```bash
-ariel-go --exclude drafts --exclude "**/*.tmp.md"
-ariel-go render docs.html --exclude drafts
+ariel --exclude drafts --exclude "**/*.tmp.md"
+ariel render docs.html --exclude drafts
 ```
 
 - A plain name (`drafts`, `CHANGELOG.md`) matches at any depth.
@@ -107,8 +107,8 @@ ariel-go render docs.html --exclude drafts
 in the export:
 
 ```bash
-ariel-go docs --git
-ariel-go render docs.html --git
+ariel docs --git
+ariel render docs.html --git
 ```
 
 It reads every `.gitignore` plus the configured excludes such as
@@ -137,7 +137,7 @@ Clicking the logo at the top of the nav jumps to the start page.
 Watching is opt-in:
 
 ```bash
-ariel-go docs --watcher
+ariel docs --watcher
 ```
 
 Without the flag nothing is watched and the Live reload row is gone. Watching a
@@ -169,9 +169,9 @@ buttons, so nothing becomes unreachable. The choice is remembered under
 Pick a port explicitly:
 
 ```bash
-ariel-go --port 3232
-ariel-go my/project/with/docs --port 4567
-ariel-go docs/guides/install.md --port 4567
+ariel --port 3232
+ariel my/project/with/docs --port 4567
+ariel docs/guides/install.md --port 4567
 ```
 
 If the requested port is already occupied, the CLI automatically falls back to a free port and tells you which one it chose.
@@ -181,10 +181,10 @@ If the requested port is already occupied, the CLI automatically falls back to a
 Write the whole site to a single HTML file you can keep and open offline:
 
 ```bash
-ariel-go render my-docs.html
-ariel-go render my-docs.html my/project/with/docs
-ariel-go render my-docs.html docs/guides/install.md   # single file
-ariel-go render my-docs.html --git                 # respect Git ignore rules
+ariel render my-docs.html
+ariel render my-docs.html my/project/with/docs
+ariel render my-docs.html docs/guides/install.md   # single file
+ariel render my-docs.html --git                 # respect Git ignore rules
 ```
 
 The file is self-contained: CSS, the app, every page, the search index, local
@@ -229,7 +229,9 @@ npm run dev
 
 ## Go implementation
 
-Go is the default implementation as of version 1.0.0. The TypeScript renderer
+Go is the default implementation as of version 1.0.0. Version 1.1.0
+renames the command from `ariel-go` to `ariel` and moves the packages to the
+standard Go layout. The TypeScript renderer
 remains available for reference and parity testing. MDX, elements bundling and
 browser login execute the existing JavaScript implementations through a Node
 helper. The architecture and the `npm run parity` measurement are documented

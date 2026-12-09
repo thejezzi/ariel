@@ -41,7 +41,7 @@ as its entry point; without it, the first entry in `.order` is.
 Run ariel from the project root:
 
 ```bash
-node dist/cli.js . --watcher
+ariel . --watcher
 ```
 
 The new **Operations** section appears in the nav. With `--watcher`, edits to
@@ -67,4 +67,4 @@ reference
 - `/operations` opens `overview` (first page of the folder)
 - both pages show up in search (`/` or `Cmd/Ctrl+K`)
 - no inline broken-link markers on either page
-- `node dist/cli.js render /tmp/docs.html` includes the section
+- `ariel render /tmp/docs.html` includes the section

@@ -123,7 +123,7 @@ func (bridge *nodeBridge) stop() {
 }
 
 func findBridgeHelper() (string, error) {
-	if configured := os.Getenv("ARIEL_GO_BRIDGE"); configured != "" {
+	if configured := os.Getenv("ARIEL_BRIDGE"); configured != "" {
 		return configured, nil
 	}
 	workingDir, _ := os.Getwd()
@@ -148,7 +148,7 @@ func findBridgeHelper() (string, error) {
 	}
 	return "", fmt.Errorf(
 		"MDX and browser features require Node and dist/go-bridge.mjs; " +
-			"install the npm package or set ARIEL_GO_BRIDGE",
+			"install the npm package or set ARIEL_BRIDGE",
 	)
 }
 

@@ -3,7 +3,7 @@
 ## Basic usage
 
 ```bash
-docs-renderer [path]
+ariel [path]
 ```
 
 `path` is the docs folder, a project folder that contains `docs/`, or a single
@@ -63,9 +63,9 @@ The choice is remembered per browser, so a shared machine can keep it off.
 `render` writes every page into one self-contained HTML file for offline reading:
 
 ```bash
-docs-renderer render my-docs.html
-docs-renderer render my-docs.html ./docs
-docs-renderer render my-docs.html guides/install.md
+ariel render my-docs.html
+ariel render my-docs.html ./docs
+ariel render my-docs.html guides/install.md
 ```
 
 CSS, the app, the search index, local images and the logo are inlined, so the
@@ -85,8 +85,8 @@ uses `.gitignore` files and configured excludes, such as `core.excludesFile`.
 `--exclude` skips files and folders for both the server and the export:
 
 ```bash
-docs-renderer ./docs --exclude drafts --exclude "**/*.tmp.md"
-docs-renderer render my-docs.html ./docs --exclude drafts
+ariel ./docs --exclude drafts --exclude "**/*.tmp.md"
+ariel render my-docs.html ./docs --exclude drafts
 ```
 
 A plain name matches at any depth; a pattern with `/` or `*` is matched against
@@ -107,15 +107,15 @@ page refreshes the search index silently, and switching pages applies it.
 ## Examples
 
 ```bash
-docs-renderer
+ariel
 
-docs-renderer ./docs --port 3232
+ariel ./docs --port 3232
 
-docs-renderer my-project --port 4567
+ariel my-project --port 4567
 
-docs-renderer ./docs --watcher
+ariel ./docs --watcher
 
-docs-renderer render docs.html my-project
+ariel render docs.html my-project
 ```
 
 ## Notes

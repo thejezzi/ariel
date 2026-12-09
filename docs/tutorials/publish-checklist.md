@@ -24,13 +24,13 @@ Use this before sharing docs broadly.
 
 ## Static export
 
-- [ ] `node dist/cli.js render out.html` reports the expected page count
+- [ ] `ariel render out.html` reports the expected page count
 - [ ] `out.html` opens from the filesystem with no console errors
 - [ ] images and the logo still show (they are inlined as data URLs)
 - [ ] diagrams render; the Mermaid build was inlined on export
 
 ## Packaging
 
-- [ ] `npm test` passes
+- [ ] `go test ./...` and `npm test` pass
 - [ ] `npm run build` succeeds from a clean checkout
 - [ ] the version in `package.json` matches what you announce
