@@ -13,6 +13,7 @@ interface RunOptions {
   open: boolean;
   watcher: boolean;
   exclude: string[];
+  git?: boolean;
 }
 
 async function runApp(targetPath: string, options: RunOptions) {
@@ -26,6 +27,7 @@ async function runApp(targetPath: string, options: RunOptions) {
     port,
     singleFile: target.singleFile,
     exclude: options.exclude,
+    respectGitIgnore: options.git ?? false,
     watcher: options.watcher,
   });
   const url = `http://localhost:${server.port}/${server.site.startPage}`;
@@ -75,6 +77,7 @@ program
     collectExclude,
     [] as string[],
   )
+  .option('-g, --git', 'respect Git ignore rules and configured excludes')
   .action(async (targetPath, options) => {
     await runApp(targetPath, options as RunOptions);
   });
@@ -90,7 +93,7 @@ program
       outputPath,
       targetPath,
       program.opts().exclude as string[],
-      options.git ?? false,
+      options.git ?? program.opts().git ?? false,
     );
   });
 

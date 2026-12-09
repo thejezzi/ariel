@@ -23,8 +23,28 @@ Local documentation renderer for a simple `docs/` folder.
 
 ## Install
 
+Run version 1.0.0 directly with npx. The launcher downloads the matching Go
+release for your platform and verifies its SHA-256 checksum:
+
 ```bash
-npm install
+npx --yes github:[REDACTED]/ariel
+```
+
+Install the same command with Go:
+
+```bash
+go install github.com/thejezzi/ariel/go/cmd/ariel-go@v1.0.0
+```
+
+For a source checkout, `make go` builds `bin/ariel-go` without requiring an
+npm build. The generated client assets are already included.
+
+Markdown works without Node. MDX, `elements.js`, queries and browser login use
+the packaged Node bridge. npx configures it automatically. For `go install`,
+install it globally when you need those features:
+
+```bash
+npm install -g github:[REDACTED]/ariel#v1.0.0
 ```
 
 ## Use
@@ -32,15 +52,14 @@ npm install
 If your current folder contains `./docs` and no Markdown of its own, just run:
 
 ```bash
-npm run build
-node dist/cli.js
+ariel-go
 ```
 
 A folder that has documentation at its root is served as-is instead, so point
 the CLI at the subfolder explicitly:
 
 ```bash
-node dist/cli.js ./docs
+ariel-go ./docs
 ```
 
 You can also point it at either:
@@ -52,10 +71,10 @@ You can also point it at either:
 Examples:
 
 ```bash
-node dist/cli.js .
-node dist/cli.js my/docs/folder
-node dist/cli.js my/project/with/docs
-node dist/cli.js docs/guides/install.md   # single-file mode
+ariel-go .
+ariel-go my/docs/folder
+ariel-go my/project/with/docs
+ariel-go docs/guides/install.md   # single-file mode
 ```
 
 In single-file mode the nearest `docs/` ancestor is used as the docs directory,
@@ -72,8 +91,8 @@ with a clear error.
 to the docs folder. Repeat it for several patterns:
 
 ```bash
-node dist/cli.js --exclude drafts --exclude "**/*.tmp.md"
-node dist/cli.js render docs.html --exclude drafts
+ariel-go --exclude drafts --exclude "**/*.tmp.md"
+ariel-go render docs.html --exclude drafts
 ```
 
 - A plain name (`drafts`, `CHANGELOG.md`) matches at any depth.
@@ -83,6 +102,17 @@ node dist/cli.js render docs.html --exclude drafts
   start faster.
 - The sidebar, search index and static export all follow the same list. If the
   start page is excluded, the next page becomes the start page.
+
+`--git` (`-g`) does the same with Git's own rules. It works in the server and
+in the export:
+
+```bash
+ariel-go docs --git
+ariel-go render docs.html --git
+```
+
+It reads every `.gitignore` plus the configured excludes such as
+`core.excludesFile`, so `--exclude` is only needed for rules Git does not know.
 
 ## Settings
 
@@ -107,7 +137,7 @@ Clicking the logo at the top of the nav jumps to the start page.
 Watching is opt-in:
 
 ```bash
-node dist/cli.js docs --watcher
+ariel-go docs --watcher
 ```
 
 Without the flag nothing is watched and the Live reload row is gone. Watching a
@@ -139,9 +169,9 @@ buttons, so nothing becomes unreachable. The choice is remembered under
 Pick a port explicitly:
 
 ```bash
-node dist/cli.js --port 3232
-node dist/cli.js my/project/with/docs --port 4567
-node dist/cli.js docs/guides/install.md --port 4567
+ariel-go --port 3232
+ariel-go my/project/with/docs --port 4567
+ariel-go docs/guides/install.md --port 4567
 ```
 
 If the requested port is already occupied, the CLI automatically falls back to a free port and tells you which one it chose.
@@ -151,10 +181,10 @@ If the requested port is already occupied, the CLI automatically falls back to a
 Write the whole site to a single HTML file you can keep and open offline:
 
 ```bash
-node dist/cli.js render my-docs.html
-node dist/cli.js render my-docs.html my/project/with/docs
-node dist/cli.js render my-docs.html docs/guides/install.md   # single file
-node dist/cli.js render my-docs.html --git                 # respect Git ignore rules
+ariel-go render my-docs.html
+ariel-go render my-docs.html my/project/with/docs
+ariel-go render my-docs.html docs/guides/install.md   # single file
+ariel-go render my-docs.html --git                 # respect Git ignore rules
 ```
 
 The file is self-contained: CSS, the app, every page, the search index, local
@@ -196,6 +226,14 @@ Or during development:
 ```bash
 npm run dev
 ```
+
+## Go implementation
+
+Go is the default implementation as of version 1.0.0. The TypeScript renderer
+remains available for reference and parity testing. MDX, elements bundling and
+browser login execute the existing JavaScript implementations through a Node
+helper. The architecture and the `npm run parity` measurement are documented
+in [GO_PORT.md](GO_PORT.md).
 
 ## Docs structure
 

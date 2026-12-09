@@ -27,6 +27,7 @@ Other file types are rejected with an error.
 | `--no-open` | don't auto-open the browser |
 | `--watcher` | push file changes to open pages live (off by default) |
 | `-e, --exclude <pattern>` | leave out a file, folder or glob relative to the docs folder; repeatable |
+| `-g, --git` | respect Git ignore rules and configured excludes |
 
 If the port is busy the CLI picks a free one and prints which.
 

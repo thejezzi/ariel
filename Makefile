@@ -1,5 +1,16 @@
-.PHONY: docs
+.PHONY: docs client go go-test parity
 
-docs:
+docs: go
+	bin/ariel-go docs
+
+client:
 	npm run build
-	node dist/cli.js docs --review
+
+go:
+	go build -o bin/ariel-go ./go/cmd/ariel-go
+
+go-test: go
+	go test ./go/...
+
+parity:
+	npm run parity

@@ -225,7 +225,7 @@ async function loadMermaid(): Promise<string> {
 // - `import icon from "./x.png"` — becomes a data URL.
 // - `fetch("/docs-assets/data/x.json")` at runtime — a file:// page cannot
 //   fetch itself, so those literals are rewritten to data URLs afterwards.
-async function elementsDataUrl(docsDir: string): Promise<string> {
+export async function elementsDataUrl(docsDir: string): Promise<string> {
 	const entry = path.join(docsDir, "elements.js");
 	try {
 		await fs.access(entry);

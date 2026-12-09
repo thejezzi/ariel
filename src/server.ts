@@ -27,6 +27,7 @@ export interface StartServerOptions {
 	singleFile?: string;
 	// Docs-relative globs or names to leave out, e.g. "drafts".
 	exclude?: string[];
+	respectGitIgnore?: boolean;
 	// Review ships with every run and is switched on in the settings menu; there
 	// is no flag for it any more.
 	// --watcher: push changes to open pages. Off by default, since watching a
@@ -66,6 +67,7 @@ export async function startServer(options: StartServerOptions) {
 	const site = await buildSiteData(options.docsDir, {
 		singleFile: options.singleFile,
 		exclude: options.exclude,
+		respectGitIgnore: options.respectGitIgnore,
 	});
 	const clientPath = getClientDir();
 	const clientIndexHtml = await fs.readFile(
@@ -188,6 +190,7 @@ export async function startServer(options: StartServerOptions) {
 		cachedSite ??= await buildSiteData(options.docsDir, {
 			singleFile: options.singleFile,
 			exclude: options.exclude,
+			respectGitIgnore: options.respectGitIgnore,
 		});
 		return cachedSite;
 	}

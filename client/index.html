@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Docs Renderer</title>
+    <link rel="stylesheet" href="/assets/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <div class="app-layout">
+        <aside class="app-sidebar" id="docs-sidebar">
+          <div class="app-sidebar-scroll">
+            <button
+              id="brand-home"
+              class="app-brand"
+              type="button"
+              aria-label="Home"
+            >
+              <img class="app-logo" src="/assets/ariel-logo.svg" alt="" />
+              <svg class="app-brand-name" viewBox="0 0 31 7" fill="currentColor" shape-rendering="crispEdges" role="img" aria-label="ariel."><rect x="1" y="2" width="1" height="1"/><rect x="2" y="2" width="1" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="1" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="3" y="6" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="9" y="2" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="10" y="3" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/><rect x="14" y="0" width="1" height="1"/><rect x="13" y="2" width="1" height="1"/><rect x="14" y="2" width="1" height="1"/><rect x="14" y="3" width="1" height="1"/><rect x="14" y="4" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/><rect x="13" y="6" width="1" height="1"/><rect x="14" y="6" width="1" height="1"/><rect x="15" y="6" width="1" height="1"/><rect x="19" y="2" width="1" height="1"/><rect x="20" y="2" width="1" height="1"/><rect x="21" y="2" width="1" height="1"/><rect x="18" y="3" width="1" height="1"/><rect x="22" y="3" width="1" height="1"/><rect x="18" y="4" width="1" height="1"/><rect x="19" y="4" width="1" height="1"/><rect x="20" y="4" width="1" height="1"/><rect x="21" y="4" width="1" height="1"/><rect x="22" y="4" width="1" height="1"/><rect x="18" y="5" width="1" height="1"/><rect x="19" y="6" width="1" height="1"/><rect x="20" y="6" width="1" height="1"/><rect x="21" y="6" width="1" height="1"/><rect x="22" y="6" width="1" height="1"/><rect x="25" y="0" width="1" height="1"/><rect x="26" y="0" width="1" height="1"/><rect x="26" y="1" width="1" height="1"/><rect x="26" y="2" width="1" height="1"/><rect x="26" y="3" width="1" height="1"/><rect x="26" y="4" width="1" height="1"/><rect x="26" y="5" width="1" height="1"/><rect x="25" y="6" width="1" height="1"/><rect x="26" y="6" width="1" height="1"/><rect x="27" y="6" width="1" height="1"/><rect x="30" y="6" width="1" height="1"/></svg>
+            </button>
+            <button
+              id="search-trigger"
+              class="search-trigger"
+              type="button"
+              aria-label="Open search"
+            >
+              Search docs
+            </button>
+            <nav id="sidebar-tree"></nav>
+          </div>
+          <div class="app-sidebar-footer">
+            <div class="sidebar-actions">
+              <button
+                id="nav-collapse"
+                class="sidebar-icon-button nav-collapse"
+                type="button"
+                aria-expanded="true"
+                aria-controls="docs-sidebar"
+                aria-label="Collapse navigation"
+                title="Collapse navigation">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2" y="3" width="12" height="10" rx="2"></rect>
+                  <path d="M6 3v10"></path>
+                </svg>
+              </button>
+              <button
+                id="settings-trigger"
+                class="sidebar-icon-button settings-trigger"
+                type="button"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-label="Settings"
+                title="Settings (⌘,)">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7"></path>
+                  <circle cx="10.5" cy="4.5" r="1.5"></circle>
+                  <circle cx="5.5" cy="11.5" r="1.5"></circle>
+                </svg>
+              </button>
+            </div>
+            <div id="settings-menu" class="settings-menu" hidden>
+              <div id="review-setting" class="app-theme-label">
+                <span>Review mode</span>
+                <button id="review-toggle" class="app-theme-select" type="button" aria-pressed="false">Off</button>
+              </div>
+              <div id="review-actions" class="review-actions" hidden>
+                <div class="app-theme-label">
+                  <span>Overview</span>
+                  <button id="review-overview" class="app-theme-select" type="button">Open</button>
+                </div>
+                <div class="app-theme-label">
+                  <span>Comments</span>
+                  <button id="review-export" class="app-theme-select" type="button">Copy</button>
+                </div>
+              </div>
+              <label id="reload-setting" class="app-theme-label">
+                <span>Live reload</span>
+                <select
+                  id="reload-mode-select"
+                  aria-label="Live reload"
+                  class="app-theme-select"
+                >
+                  <option value="auto">Auto</option>
+                  <option value="manual">On click</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label class="app-theme-label">
+                <span>Width</span>
+                <select
+                  id="width-select"
+                  aria-label="Page width"
+                  class="app-theme-select"
+                >
+                  <option value="compact">Compact</option>
+                  <option value="expanded">Expanded</option>
+                </select>
+              </label>
+              <label class="app-theme-label">
+                <span>Theme</span>
+                <select
+                  id="theme-select"
+                  aria-label="Theme"
+                  class="app-theme-select"
+                >
+                  <option value="system">System</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="dracula">Dracula</option>
+                  <option value="tokyo-night">Tokyo Night</option>
+                  <option value="catppuccin">Catppuccin</option>
+                  <option value="sublime">Sublime</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </aside>
+
+        <main class="app-main">
+          <div class="app-main-inner">
+            <div class="page-toolbar">
+              <button
+                id="nav-toggle"
+                class="nav-toggle"
+                type="button"
+                aria-expanded="false"
+                aria-controls="docs-sidebar"
+              >
+                Menu
+              </button>
+              <nav id="breadcrumbs" class="breadcrumbs"></nav>
+            </div>
+            <article id="page-content" class="doc-prose"></article>
+            <nav id="page-nav" class="page-nav" aria-label="Previous and next page"></nav>
+            <div id="review-bars" class="review-bars" aria-hidden="true"></div>
+          </div>
+        </main>
+
+        <aside class="app-toc">
+          <div class="app-toc-title">On this page</div>
+          <nav id="page-toc"></nav>
+        </aside>
+      </div>
+    </div>
+
+    <div id="search-highlight-controls" class="search-highlight-controls" hidden>
+      <span id="search-highlight-count" class="search-highlight-count"></span>
+      <button
+        id="search-highlight-prev"
+        class="search-highlight-nav"
+        type="button"
+        aria-label="Previous match"
+      >
+        ↑
+      </button>
+      <button
+        id="search-highlight-next"
+        class="search-highlight-nav"
+        type="button"
+        aria-label="Next match"
+      >
+        ↓
+      </button>
+      <button id="clear-search-highlights" class="clear-search-highlights" type="button">
+        Clear
+      </button>
+    </div>
+    <button id="reload-banner" class="reload-banner" type="button" hidden>
+      Docs changed — click to reload
+    </button>
+    <div id="page-processing-toast" class="page-processing-toast" hidden>
+      Processing links and page metadata…
+    </div>
+
+    <div id="review-badge" class="review-badge" hidden>Review mode</div>
+
+    <button id="selection-toolbar" class="selection-toolbar" type="button" hidden>
+      Comment
+    </button>
+
+    <dialog id="comment-dialog" class="comment-dialog" aria-label="Comment on selection">
+      <form method="dialog" class="comment-form">
+        <div class="comment-form-header">
+          <button type="button" id="comment-cancel" class="comment-close" aria-label="Close comment">×</button>
+        </div>
+        <blockquote id="comment-quote" class="comment-quote"></blockquote>
+        <textarea id="comment-text" class="comment-text" rows="4" placeholder="What should change?" aria-label="Comment"></textarea>
+        <div id="comment-shot" class="comment-shot" hidden>
+          <img id="comment-shot-img" alt="Attached screenshot" />
+          <button type="button" id="comment-shot-remove" class="comment-shot-remove">Remove</button>
+        </div>
+        <p id="comment-error" class="comment-error" hidden>Could not save. Try again.</p>
+        <div class="comment-form-footer">
+          <span class="comment-shortcut">⌘V pastes a screenshot · ⌘↵ saves</span>
+          <button type="submit" id="comment-save" class="comment-save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+
+    <div id="search-overlay" class="search-overlay" hidden>
+      <div class="search-modal">
+        <input
+          id="search-input"
+          class="search-input search-input-modal"
+          type="search"
+          placeholder="Search docs"
+          aria-label="Search docs"
+        />
+        <div id="search-results" class="search-results-modal"></div>
+      </div>
+    </div>
+
+    <dialog id="keymap-dialog" class="keymap-dialog" aria-label="Keyboard shortcuts">
+      <div class="keymap-header">
+        <h2 class="keymap-title">Keyboard shortcuts</h2>
+        <button type="button" id="keymap-close" class="keymap-close" aria-label="Close shortcuts">
+          Close
+        </button>
+      </div>
+      <dl class="keymap-list">
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">/</kbd><kbd class="keymap-key">Cmd/Ctrl K</kbd></dt>
+          <dd class="keymap-action">Search the docs</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">n</kbd><kbd class="keymap-key">F3</kbd><kbd class="keymap-key">Cmd/Ctrl G</kbd></dt>
+          <dd class="keymap-action">Next highlighted match</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">N</kbd><kbd class="keymap-key">Shift F3</kbd></dt>
+          <dd class="keymap-action">Previous highlighted match</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">Esc</kbd></dt>
+          <dd class="keymap-action">Close search or menu, clear highlights</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">Cmd/Ctrl ,</kbd></dt>
+          <dd class="keymap-action">Settings</dd>
+        </div>
+        <div class="keymap-row">
+          <dt class="keymap-keys"><kbd class="keymap-key">?</kbd></dt>
+          <dd class="keymap-action">This list</dd>
+        </div>
+      </dl>
+    </dialog>
+
+    <script type="module" src="/assets/app.js"></script>
+  </body>
+</html>

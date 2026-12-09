@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import http from "node:http";
@@ -159,6 +160,30 @@ describe("startServer reload stream", () => {
 			abort.abort();
 			await waitForReload;
 			expect(seen.join("")).not.toContain("event: reload");
+		} finally {
+			await server.close();
+		}
+	});
+});
+
+describe("Git ignore filtering", () => {
+	it("leaves Git-ignored pages out of the site", async () => {
+		await fs.mkdir(path.join(root, "drafts"), { recursive: true });
+		await fs.writeFile(path.join(root, "README.md"), "# Home");
+		await fs.writeFile(path.join(root, "drafts", "wip.md"), "# Wip");
+		await fs.writeFile(path.join(root, ".gitignore"), "drafts/\n");
+		execFileSync("git", ["init", "-q"], { cwd: root });
+
+		const server = await startServer({
+			docsDir: root,
+			port: 0,
+			respectGitIgnore: true,
+		});
+		try {
+			const site = await (
+				await fetch(`http://127.0.0.1:${server.port}/api/site`)
+			).json();
+			expect(JSON.stringify(site.tree)).not.toContain("wip");
 		} finally {
 			await server.close();
 		}
